@@ -154,7 +154,7 @@ input,select,textarea{width:100%;min-height:44px;font-size:16px;border:1px solid
   <div class="f" id="ocrBox"><label class="btn" for="fImg" style="display:flex;align-items:center;justify-content:center;width:100%;cursor:pointer">Leer soporte de pago (captura)</label><input type="file" id="fImg" accept="image/*" hidden><div class="sub" id="ocrMsg" style="margin-top:6px">O llena los datos a mano, por ejemplo si pagaste con tarjeta de débito.</div></div>
   <div class="f"><label for="fN">Nombre</label><input id="fN" list="names" autocomplete="off" placeholder="Ej. Mercado, Internet, Batería"><datalist id="names"></datalist></div>
   <div class="f"><label for="fM">Monto</label>
-    <div class="amt"><input id="fM" inputmode="decimal" placeholder="0,00"><div class="cur" id="curSeg"><button type="button" data-c="USD" aria-pressed="true">$</button><button type="button" data-c="VES" aria-pressed="false">Bs</button></div></div>
+    <div class="amt"><input id="fM" inputmode="decimal" placeholder="0,00"><div class="cur" id="curSeg"><button type="button" data-c="USD" aria-pressed="true">$</button><button type="button" data-c="VES" aria-pressed="false">Bs</button><button type="button" data-c="USDT" aria-pressed="false">USDT</button></div></div>
   </div>
   <div class="f" id="tasaBox" hidden><label for="fT">Tasa de esta operación (Bs por $)</label><input id="fT" inputmode="decimal" placeholder="Ej. 40,00"><div id="tasaChips"></div><div class="conv" id="conv"></div></div>
   <div class="f" id="catBox"><label for="fC">Categoría</label><select id="fC"></select></div>
@@ -212,6 +212,9 @@ function lastTasaFor(name){const n=(name||'').trim().toLowerCase();if(!n)return 
 
 function bcvHoy(){const ks=Object.keys(tasas).filter(k=>tasas[k]?.bcv&&k<=today()).sort();const k=ks.at(-1);return k?{v:tasas[k].bcv,f:k,src:tasas[k].fuenteBcv||'manual'}:null}
 function bcvDe(f){return tasaDia(f).bcv||bcvHoy()?.v||null}
+const dol=m=>m==='USD'||m==='USDT';
+const fmtMon=(v,m)=>m==='VES'?bs(v):m==='USDT'?neg(v)+nf.format(Math.abs(v||0))+' USDT':usd(v);
+function lastUsdt(){const m=movs.filter(x=>x.tipo==='cambio'&&x.tasa&&(x.monDest==='USDT'||x.mon==='USDT')&&(x.monDest==='VES'||x.mon==='VES')).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.ts||0)-(a.ts||0))[0];return m?m.tasa:null}
 function lastBinance(){const m=movs.filter(x=>x.tipo==='ingreso'&&x.fuente==='Binance'&&x.tasa).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.ts||0)-(a.ts||0))[0];return m?m.tasa:null}
 function cuenta(n){return (cfg?.cuentas||[]).find(c=>c.n===n)}
 function saldos(){
@@ -280,14 +283,14 @@ function movRow(m){
   const what=m.tipo==='cambio'?'Cambio · '+(m.cuenta||'')+' → '+(m.cuentaDest||''):m.tipo==='aporte'?'Aporte · '+(h?h.n:''):(h?h.n:(m.cat||''));
   return `<button class="row" data-edit="${esc(m.id)}" style="width:100%;border:0;background:none;text-align:left;padding:8px 0">
   <span class="l"><b>${esc(m.n||'Sin nombre')}</b><br><span class="sub">${esc(what)} · ${esc(m.quien||'')} · ${esc((m.fecha||'').slice(8))}/${esc((m.fecha||'').slice(5,7))}${m.previo?' · antes de la app':''}</span></span>
-  <span class="num" style="text-align:right"><b class="${m.tipo==='ingreso'?'ok-t':''}">${sign}${usd(m.usd)}</b>${m.mon==='VES'?`<br><span class="sub">${esc(bs(m.monto))} a ${esc(nf.format(m.tasa||0))}</span>`:''}</span></button>`;
+  <span class="num" style="text-align:right"><b class="${m.tipo==='ingreso'?'ok-t':''}">${sign}${usd(m.usd)}</b>${m.tipo!=='cambio'&&m.mon==='VES'?`<br><span class="sub">${esc(bs(m.monto))} a ${esc(nf.format(m.tasa||0))}</span>`:m.tipo==='cambio'||m.mon==='USDT'?`<br><span class="sub">${esc(m.tipo==='cambio'?fmtMon(m.monto,m.mon)+' → '+fmtMon(m.montoDest,m.monDest):fmtMon(m.monto,m.mon))}${m.tasa?' a '+esc(nf.format(m.tasa)):''}</span>`:''}</span></button>`;
 }
 
 function vInicio(){
   const s=stats(), quedan=s.planLibre-s.libreUsd, t=tasaDia(today());
   const sal=saldos(), bh=bcvHoy(), rate=bh?.v, lb=lastBinance();
   const totUsd=sal.reduce((a,c)=>a+(c.mon==='VES'?(rate?c.saldo/rate:0):c.saldo),0);
-  const salRows=sal.map(c=>`<div class="row"><span class="l">${esc(c.n)}</span><span class="num" style="text-align:right"><b>${c.mon==='VES'?esc(bs(c.saldo)):esc(usd(c.saldo))}</b>${c.mon==='VES'&&rate?`<br><span class="sub">≈ ${esc(usd(c.saldo/rate))}</span>`:''}</span></div>`).join('');
+  const salRows=sal.map(c=>`<div class="row"><span class="l">${esc(c.n)}</span><span class="num" style="text-align:right"><b>${esc(fmtMon(c.saldo,c.mon))}</b>${c.mon==='VES'&&rate?`<br><span class="sub">≈ ${esc(usd(c.saldo/rate))}</span>`:''}</span></div>`).join('');
   const cobros=(cfg?.cobros||[]).filter(c=>!c.mes||c.mes===mes).map(c=>{const hecho=movs.some(m=>m.cobro===c.id&&inMes(m));return `<div class="row"><span class="l">${esc(c.n)}<br><span class="sub">Día ${esc(c.dia)} · ${c.mon==='VES'?'Bs':'efectivo'} · ${esc(usd0(c.usd))}</span></span>${hecho?'<span class="ok-t">Recibido</span>':`<button class="btn" data-cobro="${esc(c.id)}">Confirmar</button>`}</div>`}).join('');
   const top=Object.entries(s.cats).sort((a,b)=>b[1]-a[1]).slice(0,3);
   const ult=s.ms.slice().sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.ts||0)-(a.ts||0)).slice(0,5);
@@ -295,12 +298,12 @@ function vInicio(){
   const esperado=cobMes.reduce((a,c)=>a+(c.usd||0),0);
   const porCobrar=cobMes.filter(c=>!movs.some(m=>m.cobro===c.id&&inMes(m))).reduce((a,c)=>a+(c.usd||0),0);
   const sobra=esperado-s.planLibre-s.planAhorro-s.planHitos;
-  const usdCash=sal.filter(c=>c.mon!=='VES').reduce((a,c)=>a+c.saldo,0), vesTot=sal.filter(c=>c.mon==='VES').reduce((a,c)=>a+c.saldo,0);
+  const usdCash=sal.filter(c=>c.mon==='USD').reduce((a,c)=>a+c.saldo,0), usdtTot=sal.filter(c=>c.mon==='USDT').reduce((a,c)=>a+c.saldo,0), vesTot=sal.filter(c=>c.mon==='VES').reduce((a,c)=>a+c.saldo,0);
   const alcanza=rate?(totUsd+porCobrar)>=Math.max(0,quedan):true;
   return `
   <section class="card hero"><h2>Dinero disponible hoy</h2>
-    <div class="big num">${rate?'≈ '+usd(totUsd):usd(usdCash)}</div>
-    <div class="sub">${rate?`${esc(bs(vesTot))} en bancos + ${esc(usd(usdCash))} en efectivo · a tasa BCV ${esc(nf.format(rate))}`:`+ ${esc(bs(vesTot))} en bancos (falta la tasa BCV para sumarlos)`}</div>
+    <div class="big num">${rate?'≈ '+usd(totUsd):usd(usdCash+usdtTot)}</div>
+    <div class="sub">${esc(bs(vesTot))} en bancos + ${esc(usd(usdCash))} en efectivo${usdtTot?' + '+esc(fmtMon(usdtTot,'USDT')):''}${rate?' · bolívares a tasa BCV '+esc(nf.format(rate))+(usdtTot?' · 1 USDT ≈ $1':''):' (falta la tasa BCV para sumar los bolívares)'}</div>
   </section>
   <section class="card"><h2>${esc(mesLbl(mes).replace(/^./,c=>c.toUpperCase()))}</h2>
     <div class="row"><span class="l">Por cobrar este mes</span><b class="num">${esc(usd(porCobrar))}</b></div>
@@ -312,6 +315,11 @@ function vInicio(){
     ${alcanza?'':`<p class="over-t" style="margin:8px 0 0">Atención: lo que queda de presupuesto es mayor que el dinero disponible más lo que falta por cobrar.</p>`}
   </section>
   <section class="card"><h2>Cuentas</h2>${salRows}
+    <details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Agregar cuenta</summary>
+      <div style="margin-top:8px"><label for="nC">Nombre</label><input id="nC" placeholder="Ej. Binance USDT"></div>
+      <div class="grid2" style="margin-top:8px"><div><label for="nM">Moneda</label><select id="nM"><option value="USDT">USDT</option><option value="USD">Dólares</option><option value="VES">Bolívares</option></select></div>
+      <div><label for="nS">Saldo actual</label><input id="nS" inputmode="decimal" placeholder="0,00"></div></div>
+      <p class="err" id="nErr"></p><button class="btn solid" id="nAdd" style="width:100%">Agregar cuenta</button></details>
     ${lb?`<div class="row"><span class="l">Total a tasa Binance del último cobro (${esc(nf.format(lb))})</span><span class="num">≈ ${esc(usd(sal.reduce((a,c)=>a+(c.mon==='VES'?c.saldo/lb:c.saldo),0)))}</span></div>`:''}
   </section>
   <section class="card"><h2>Sobres del mes</h2>
@@ -419,14 +427,16 @@ function setTipo(t){S.tipo=t;$('#ocrBox').hidden=!(t==='gasto'||t==='ingreso');d
 function setMon(c){S.mon=c;document.querySelectorAll('#curSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===c));$('#tasaBox').hidden=c!=='VES';chips();conv()}
 function chips(){
   const f=$('#fF').value||today(), last=lastTasaFor($('#fN').value), bin=S.cobroFuente==='Binance';
-  const list=(bin?[['Binance del último cobro',lastBinance()]]:[['BCV',bcvDe(f)],['Última con este nombre',last]]).filter(x=>x[1]);
+  const ut=S.tipo==='cambio'&&[cuenta($('#fA').value)?.mon,cuenta($('#fD').value)?.mon].includes('USDT');
+  const list=(bin?[['Binance del último cobro',lastBinance()]]:ut?[['Última compra de USDT',lastUsdt()],['Binance del último cobro',lastBinance()],['BCV',bcvDe(f)]]:[['BCV',bcvDe(f)],['Última con este nombre',last]]).filter(x=>x[1]);
   $('#tasaChips').innerHTML=list.map(([k,v])=>`<button type="button" class="chip" data-tasa="${esc(v)}" data-src="${esc(k)}">${esc(k)} ${esc(nf.format(v))}</button>`).join('')||(bin?'<p class="sub" style="margin:6px 0 0">Escribe la tasa Binance a la que te pagaron.</p>':'<p class="sub" style="margin:6px 0 0">Escribe la tasa de esta operación.</p>');
 }
-function destAmt(m,t){const o=cuenta($('#fA').value),d=cuenta($('#fD').value);if(!o||!d)return null;if(o.mon===d.mon)return m;if(!(t>0))return null;return o.mon==='VES'?m/t:m*t}
+function destAmt(m,t){const o=cuenta($('#fA').value),d=cuenta($('#fD').value);if(!o||!d)return null;if(o.mon===d.mon||(dol(o.mon)&&dol(d.mon)))return m;if(!(t>0))return null;return o.mon==='VES'?m/t:m*t}
 function conv(){
   const m=num($('#fM').value), t=num($('#fT').value), b=bcvDe($('#fF').value||today());
-  if(S.tipo==='cambio'){const d=cuenta($('#fD').value),r=m>0?destAmt(m,t):null;$('#convD').innerHTML=r!=null?`Entran <b class="num">${esc(d?.mon==='VES'?bs(r):usd(r))}</b>`:'';
-    $('#tasaBox').hidden=cuenta($('#fA').value)?.mon===d?.mon&&S.mon!=='VES';}
+  if(S.tipo==='cambio'){const o=cuenta($('#fA').value),d=cuenta($('#fD').value),r=m>0?destAmt(m,t):null;$('#convD').innerHTML=r!=null?`Entran <b class="num">${esc(fmtMon(r,d?.mon))}</b>`:'';
+    $('#tasaBox').hidden=!o||!d||o.mon===d.mon||(dol(o.mon)&&dol(d.mon));
+    const ut=(o?.mon==='USDT'||d?.mon==='USDT');document.querySelector('label[for=fT]').textContent=ut?(o?.mon==='VES'?'Tasa de compra (Bs por USDT)':'Tasa de venta (Bs por USDT)'):'Tasa del cambio (Bs por $)';}
   if(S.mon!=='VES'||!(m>0)){$('#conv').textContent='';return}
   $('#conv').innerHTML=t>0?`Real: <b class="num">${esc(usd(m/t))}</b>${b?` · BCV: <span class="num">${esc(usd(m/b))}</span>`:' · falta la tasa BCV de ese día'}`:'Escribe la tasa a la que se hizo el pago.';
 }
@@ -468,7 +478,7 @@ async function save(e){
     const r=destAmt(monto,tasa); if(r==null){$('#fErr').textContent='Escribe la tasa del cambio.';return}
     const u=o.mon==='VES'?monto/tasa:monto;
     const doc={tipo:'cambio',n:$('#fN').value.trim(),monto,mon:o.mon,cuenta:o.n,cuentaDest:d.n,montoDest:Math.round(r*100)/100,monDest:d.mon,
-      tasa:o.mon!==d.mon?tasa:null,fuente:S.fuente||'',tasaBcv:bcv||null,usd:Math.round(u*100)/100,usdBcv:Math.round(u*100)/100,cat:'',hito:'',deSep:false,
+      tasa:(o.mon==='VES'||d.mon==='VES')?tasa:null,fuente:S.fuente||'',tasaBcv:bcv||null,usd:Math.round(u*100)/100,usdBcv:Math.round(u*100)/100,cat:'',hito:'',deSep:false,
       quien:$('#fQ').value,fecha,nota:$('#fO').value.trim(),cobro:'',previo:false,ts:editId?(movs.find(m=>m.id===editId)?.ts||Date.now()):Date.now()};
     doc.autor=me?.email||'';
     write(editId?db.collection('movimientos').doc(editId).set(doc):db.collection('movimientos').doc().set(doc)); closeForm();
@@ -557,10 +567,15 @@ $('#fT').oninput=()=>{S.fuente=S.cobroFuente==='Binance'?'Binance':'Manual';conv
 $('#fM').oninput=conv;
 $('#fF').onchange=()=>{chips();conv()};
 $('#fN').onchange=()=>{autoCat();chips()};
-$('#fA').onchange=()=>{const c=cuenta($('#fA').value);if(c)setMon(c.mon);else conv()};
-$('#fD').onchange=conv;
+$('#fA').onchange=()=>{const c=cuenta($('#fA').value);if(c)setMon(c.mon);else conv();chips()};
+$('#fD').onchange=()=>{chips();conv()};
 $('#fH').onchange=()=>{$('#sepBox').hidden=!(S.tipo==='gasto'&&$('#fH').value)};
 $('#view').addEventListener('click',e=>{
+  if(e.target.id==='nAdd'){const n=$('#nC').value.trim(),mo=$('#nM').value,v=num($('#nS').value||'0');
+    if(!n){$('#nErr').textContent='Ponle un nombre a la cuenta.';return}
+    if((cfg.cuentas||[]).some(c=>c.n.toLowerCase()===n.toLowerCase())){$('#nErr').textContent='Ya existe una cuenta con ese nombre.';return}
+    if(!(v>=0)){$('#nErr').textContent='Escribe el saldo actual (puede ser 0).';return}
+    write(DB.doc('hogar/config').set({...cfg,cuentas:[...(cfg.cuentas||[]),{n,mon:mo,inicial:v,fecha:today()}]}));return}
   const ed=e.target.closest('[data-edit]'); if(ed){const m=movs.find(x=>x.id===ed.dataset.edit);if(m)openForm(m);return}
   const co=e.target.closest('[data-cobro]'); if(co){const c=(cfg.cobros||[]).find(x=>x.id===co.dataset.cobro);if(!c)return;
     const tasa=c.mon==='VES'&&c.fuente==='Binance'?lastBinance():null;
