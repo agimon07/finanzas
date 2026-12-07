@@ -317,8 +317,8 @@ function vInicio(){
   <section class="card"><h2>Cuentas</h2>${salRows}
     <details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Agregar cuenta</summary>
       <div style="margin-top:8px"><label for="nC">Nombre</label><input id="nC" placeholder="Ej. Binance USDT"></div>
-      <div class="grid2" style="margin-top:8px"><div><label for="nM">Moneda</label><select id="nM"><option value="USDT">USDT</option><option value="USD">Dólares</option><option value="VES">Bolívares</option></select></div>
-      <div><label for="nS">Saldo actual</label><input id="nS" inputmode="decimal" placeholder="0,00"></div></div>
+      <div style="margin-top:8px"><label for="nM">Moneda</label><select id="nM"><option value="USDT">USDT</option><option value="USD">Dólares</option><option value="VES">Bolívares</option></select></div>
+      <p class="sub" style="margin:8px 0 0">La cuenta arranca en 0. Para cargarle saldo, registra con el + un <b>Cambio</b> si lo compraste con otra cuenta, o un <b>Ingreso</b> si te pagaron así. Así no se cuenta el mismo dinero dos veces.</p>
       <p class="err" id="nErr"></p><button class="btn solid" id="nAdd" style="width:100%">Agregar cuenta</button></details>
     ${lb?`<div class="row"><span class="l">Total a tasa Binance del último cobro (${esc(nf.format(lb))})</span><span class="num">≈ ${esc(usd(sal.reduce((a,c)=>a+(c.mon==='VES'?c.saldo/lb:c.saldo),0)))}</span></div>`:''}
   </section>
@@ -571,10 +571,9 @@ $('#fA').onchange=()=>{const c=cuenta($('#fA').value);if(c)setMon(c.mon);else co
 $('#fD').onchange=()=>{chips();conv()};
 $('#fH').onchange=()=>{$('#sepBox').hidden=!(S.tipo==='gasto'&&$('#fH').value)};
 $('#view').addEventListener('click',e=>{
-  if(e.target.id==='nAdd'){const n=$('#nC').value.trim(),mo=$('#nM').value,v=num($('#nS').value||'0');
+  if(e.target.id==='nAdd'){const n=$('#nC').value.trim(),mo=$('#nM').value,v=0;
     if(!n){$('#nErr').textContent='Ponle un nombre a la cuenta.';return}
     if((cfg.cuentas||[]).some(c=>c.n.toLowerCase()===n.toLowerCase())){$('#nErr').textContent='Ya existe una cuenta con ese nombre.';return}
-    if(!(v>=0)){$('#nErr').textContent='Escribe el saldo actual (puede ser 0).';return}
     write(DB.doc('hogar/config').set({...cfg,cuentas:[...(cfg.cuentas||[]),{n,mon:mo,inicial:v,fecha:today()}]}));return}
   const ed=e.target.closest('[data-edit]'); if(ed){const m=movs.find(x=>x.id===ed.dataset.edit);if(m)openForm(m);return}
   const co=e.target.closest('[data-cobro]'); if(co){const c=(cfg.cobros||[]).find(x=>x.id===co.dataset.cobro);if(!c)return;
