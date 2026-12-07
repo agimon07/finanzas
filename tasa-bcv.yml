@@ -1,0 +1,36 @@
+name: Tasa BCV
+on:
+  schedule:
+    - cron: '15 12,16,20,23 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  bcv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leer la tasa del dolar en bcv.org.ve
+        run: |
+          python3 - <<'PY'
+          import re, json, ssl, urllib.request, datetime
+          ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+          req = urllib.request.Request('https://www.bcv.org.ve/', headers={'User-Agent': 'Mozilla/5.0'})
+          html = urllib.request.urlopen(req, context=ctx, timeout=90).read().decode('utf-8', 'ignore')
+          m = re.search(r'id="dolar".*?<strong>\s*([\d.,]+)\s*</strong>', html, re.S)
+          if not m:
+              raise SystemExit('No se encontro la tasa del dolar en la pagina del BCV')
+          usd = float(m.group(1).replace('.', '').replace(',', '.'))
+          f = re.search(r'Fecha Valor:.*?content="([^"]+)"', html, re.S)
+          data = {"usd": round(usd, 4), "fechaValor": f.group(1)[:10] if f else "",
+                  "consultado": datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                  "fuente": "bcv.org.ve"}
+          json.dump(data, open('tasa-bcv.json', 'w'))
+          print(data)
+          PY
+      - name: Guardar si cambio
+        run: |
+          git config user.name "tasa-bcv-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add tasa-bcv.json
+          git diff --cached --quiet || (git commit -m "Tasa BCV" && git push)

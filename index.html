@@ -209,6 +209,9 @@ function hitoById(id){return (cfg?.hitos||[]).find(h=>h.id===id)}
 function tasaDia(f){return tasas[f]||{}}
 function lastTasaFor(name){const n=(name||'').trim().toLowerCase();if(!n)return null;const m=movs.filter(x=>x.mon==='VES'&&x.tasa&&(x.n||'').toLowerCase()===n).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];return m?m.tasa:null}
 
+function bcvHoy(){const ks=Object.keys(tasas).filter(k=>tasas[k]?.bcv&&k<=today()).sort();const k=ks.at(-1);return k?{v:tasas[k].bcv,f:k,src:tasas[k].fuenteBcv||'manual'}:null}
+function bcvDe(f){return tasaDia(f).bcv||bcvHoy()?.v||null}
+function lastBinance(){const m=movs.filter(x=>x.tipo==='ingreso'&&x.fuente==='Binance'&&x.tasa).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.ts||0)-(a.ts||0))[0];return m?m.tasa:null}
 function cuenta(n){return (cfg?.cuentas||[]).find(c=>c.n===n)}
 function saldos(){
   return (cfg?.cuentas||[]).map(c=>{let s=c.inicial||0;
@@ -281,7 +284,7 @@ function movRow(m){
 
 function vInicio(){
   const s=stats(), quedan=s.planLibre-s.libreUsd, t=tasaDia(today());
-  const sal=saldos(), rate=t.binance||t.bcv;
+  const sal=saldos(), bh=bcvHoy(), rate=bh?.v, lb=lastBinance();
   const totUsd=sal.reduce((a,c)=>a+(c.mon==='VES'?(rate?c.saldo/rate:0):c.saldo),0);
   const salRows=sal.map(c=>`<div class="row"><span class="l">${esc(c.n)}</span><span class="num" style="text-align:right"><b>${c.mon==='VES'?esc(bs(c.saldo)):esc(usd(c.saldo))}</b>${c.mon==='VES'&&rate?`<br><span class="sub">≈ ${esc(usd(c.saldo/rate))}</span>`:''}</span></div>`).join('');
   const cobros=(cfg?.cobros||[]).filter(c=>!c.mes||c.mes===mes).map(c=>{const hecho=movs.some(m=>m.cobro===c.id&&inMes(m));return `<div class="row"><span class="l">${esc(c.n)}<br><span class="sub">Día ${esc(c.dia)} · ${c.mon==='VES'?'Bs':'efectivo'} · ${esc(usd0(c.usd))}</span></span>${hecho?'<span class="ok-t">Recibido</span>':`<button class="btn" data-cobro="${esc(c.id)}">Confirmar</button>`}</div>`}).join('');
@@ -294,8 +297,8 @@ function vInicio(){
     ${bar(s.libreUsd,s.planLibre)}
   </section>
   <section class="card"><h2>Dinero disponible hoy</h2>${salRows}
-    <div class="row"><span class="l"><b>Total</b></span><b class="num">${rate?'≈ '+esc(usd(totUsd)):'Carga la tasa de hoy'}</b></div>
-    <p class="sub" style="margin:6px 0 0">${rate?'Bolívares convertidos a la tasa '+(t.binance?'Binance':'BCV')+' de hoy.':'Escribe la tasa de hoy más abajo para ver el total en dólares.'}</p>
+    <div class="row"><span class="l"><b>Total a tasa BCV</b></span><b class="num">${rate?'≈ '+esc(usd(totUsd)):'Esperando la tasa BCV'}</b></div>
+    ${lb?`<div class="row"><span class="l">Total a tasa Binance del último cobro (${esc(nf.format(lb))})</span><span class="num">≈ ${esc(usd(sal.reduce((a,c)=>a+(c.mon==='VES'?c.saldo/lb:c.saldo),0)))}</span></div>`:''}
   </section>
   <section class="card"><h2>Sobres del mes</h2>
     <div class="grid2">
@@ -305,10 +308,10 @@ function vInicio(){
       <div class="mini"><span class="sub">Gastos libres</span><b class="num">${usd0(s.libreUsd)}</b><span class="sub">plan ${usd0(s.planLibre)}</span></div>
     </div>
   </section>
-  <section class="card"><h2>Tasas de hoy</h2>
-    <div class="tasas"><div><label for="tB">BCV (referencia)</label><input id="tB" inputmode="decimal" value="${t.bcv?esc(nf.format(t.bcv)):''}" placeholder="Bs por $"></div>
-    <div><label for="tN">Binance</label><input id="tN" inputmode="decimal" value="${t.binance?esc(nf.format(t.binance)):''}" placeholder="Bs por $"></div></div>
-    <p class="sub" style="margin:8px 0 0">Se proponen al registrar; cada pago guarda su propia tasa.</p>
+  <section class="card"><h2>Tasa BCV</h2>
+    <div class="row"><span class="l">${bh?'Dólar BCV · '+esc(bh.f.slice(8)+'/'+bh.f.slice(5,7))+' · fuente: '+esc(bh.src):'Todavía no se pudo cargar'}</span><b class="num">${bh?esc(nf.format(bh.v))+' Bs':'—'}</b></div>
+    <details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Corregir a mano</summary><div style="margin-top:8px"><label for="tB">BCV de hoy (Bs por $)</label><input id="tB" inputmode="decimal" value="${t.bcv?esc(nf.format(t.bcv)):''}" placeholder="Bs por $"></div></details>
+    <p class="sub" style="margin:8px 0 0">Se carga sola cada día desde el BCV. La tasa Binance se pide al confirmar sus cobros en bolívares.</p>
   </section>
   <section class="card"><h2>Cobros de ${esc(mesLbl(mes))}</h2>${cobros||'<p class="empty">Sin cobros programados.</p>'}</section>
   <section class="card"><h2>Dónde se va más</h2>${top.length?top.map(([c,v])=>`<div class="row"><span class="l">${esc(c)}</span><b class="num">${usd(v)}</b></div>`).join(''):'<p class="empty">Aún no hay gastos este mes. Toca + para registrar el primero.</p>'}</section>
@@ -401,13 +404,13 @@ function setTipo(t){S.tipo=t;document.querySelectorAll('#tipoSeg button').forEac
   if(t!=='cambio')$('#tasaBox').hidden=S.mon!=='VES'; conv();}
 function setMon(c){S.mon=c;document.querySelectorAll('#curSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===c));$('#tasaBox').hidden=c!=='VES';chips();conv()}
 function chips(){
-  const t=tasaDia($('#fF').value||today()), last=lastTasaFor($('#fN').value);
-  const list=[['BCV',t.bcv],['Binance',t.binance],['Última con este nombre',last]].filter(x=>x[1]);
-  $('#tasaChips').innerHTML=list.map(([k,v])=>`<button type="button" class="chip" data-tasa="${esc(v)}" data-src="${esc(k)}">${esc(k)} ${esc(nf.format(v))}</button>`).join('')||'<p class="sub" style="margin:6px 0 0">Carga las tasas de hoy en Inicio para tenerlas a un toque.</p>';
+  const f=$('#fF').value||today(), last=lastTasaFor($('#fN').value), bin=S.cobroFuente==='Binance';
+  const list=(bin?[['Binance del último cobro',lastBinance()]]:[['BCV',bcvDe(f)],['Última con este nombre',last]]).filter(x=>x[1]);
+  $('#tasaChips').innerHTML=list.map(([k,v])=>`<button type="button" class="chip" data-tasa="${esc(v)}" data-src="${esc(k)}">${esc(k)} ${esc(nf.format(v))}</button>`).join('')||(bin?'<p class="sub" style="margin:6px 0 0">Escribe la tasa Binance a la que te pagaron.</p>':'<p class="sub" style="margin:6px 0 0">Escribe la tasa de esta operación.</p>');
 }
 function destAmt(m,t){const o=cuenta($('#fA').value),d=cuenta($('#fD').value);if(!o||!d)return null;if(o.mon===d.mon)return m;if(!(t>0))return null;return o.mon==='VES'?m/t:m*t}
 function conv(){
-  const m=num($('#fM').value), t=num($('#fT').value), b=tasaDia($('#fF').value||today()).bcv;
+  const m=num($('#fM').value), t=num($('#fT').value), b=bcvDe($('#fF').value||today());
   if(S.tipo==='cambio'){const d=cuenta($('#fD').value),r=m>0?destAmt(m,t):null;$('#convD').innerHTML=r!=null?`Entran <b class="num">${esc(d?.mon==='VES'?bs(r):usd(r))}</b>`:'';
     $('#tasaBox').hidden=cuenta($('#fA').value)?.mon===d?.mon&&S.mon!=='VES';}
   if(S.mon!=='VES'||!(m>0)){$('#conv').textContent='';return}
@@ -429,6 +432,8 @@ function openForm(m,preset){
   $('#fO').value=p.nota||''; $('#fErr').textContent=''; $('#fDel').hidden=!m;
   setTipo(p.tipo||'gasto'); $('#fH').value=p.hito||''; if(p.cat)$('#fC').value=p.cat; else autoCat();
   $('#fS').checked=p.deSep!==false; $('#sepBox').hidden=!(S.tipo==='gasto'&&$('#fH').value);
+  S.cobroFuente=p.cobroFuente||'';
+  document.querySelector('label[for=fT]').textContent=S.cobroFuente==='Binance'?'Tasa Binance de este pago (Bs por $)':'Tasa de esta operación (Bs por $)';
   if(p.cuentaDest)$('#fD').value=p.cuentaDest;
   setMon(p.mon||cuenta($('#fA').value)?.mon||'USD'); S.cobro=p.cobro||null; S.fuente=p.fuente||'';
   $('#sheet').classList.add('open'); setTimeout(()=>$(m||preset?'#fM':'#fN').focus(),50);
@@ -442,7 +447,7 @@ async function save(e){
   if(!(monto>0)){$('#fErr').textContent='Escribe un monto mayor que cero.';return}
   if(S.mon==='VES'&&!(tasa>0)){$('#fErr').textContent='En bolívares la tasa de la operación es obligatoria.';return}
   if(S.tipo==='aporte'&&!$('#fH').value){$('#fErr').textContent='Elige a qué hito va el aporte.';return}
-  const bcv=tasaDia(fecha).bcv;
+  const bcv=bcvDe(fecha);
   if(S.tipo==='cambio'){
     const o=cuenta($('#fA').value),d=cuenta($('#fD').value);
     if(!o||!d||o.n===d.n){$('#fErr').textContent='Elige dos cuentas distintas.';return}
@@ -473,7 +478,7 @@ async function del(){
 async function saveTasa(kind,val){
   if(!db)return; const v=num(val); const f=today(); const cur=tasaDia(f);
   if(!(v>0)||cur[kind]===v)return;
-  write(db.collection('tasas').doc(f).set({...cur,[kind]:v,fecha:f}));
+  write(db.collection('tasas').doc(f).set({...cur,[kind]:v,fecha:f,...(kind==='bcv'?{fuenteBcv:'manual'}:{})}));
 }
 
 /* ---------- eventos ---------- */
@@ -489,7 +494,7 @@ $('#fDel').onclick=del;
 $('#tipoSeg').onclick=e=>{const b=e.target.closest('[data-t]');if(b)setTipo(b.dataset.t)};
 $('#curSeg').onclick=e=>{const b=e.target.closest('[data-c]');if(b)setMon(b.dataset.c)};
 $('#tasaChips').onclick=e=>{const b=e.target.closest('[data-tasa]');if(b){$('#fT').value=nf.format(Number(b.dataset.tasa));S.fuente=b.dataset.src;conv()}};
-$('#fT').oninput=()=>{S.fuente='Manual';conv()};
+$('#fT').oninput=()=>{S.fuente=S.cobroFuente==='Binance'?'Binance':'Manual';conv()};
 $('#fM').oninput=conv;
 $('#fF').onchange=()=>{chips();conv()};
 $('#fN').onchange=()=>{autoCat();chips()};
@@ -499,9 +504,9 @@ $('#fH').onchange=()=>{$('#sepBox').hidden=!(S.tipo==='gasto'&&$('#fH').value)};
 $('#view').addEventListener('click',e=>{
   const ed=e.target.closest('[data-edit]'); if(ed){const m=movs.find(x=>x.id===ed.dataset.edit);if(m)openForm(m);return}
   const co=e.target.closest('[data-cobro]'); if(co){const c=(cfg.cobros||[]).find(x=>x.id===co.dataset.cobro);if(!c)return;
-    const t=tasaDia(today()); const tasa=c.mon==='VES'?(c.fuente==='Binance'?t.binance:null):null;
+    const tasa=c.mon==='VES'&&c.fuente==='Binance'?lastBinance():null;
     const f=mes+'-'+pad(Math.min(c.dia,28)); const fecha=mes===today().slice(0,7)?today():f;
-    openForm(null,{tipo:'ingreso',n:c.n,quien:c.quien,mon:c.mon,monto:c.mon==='USD'?c.usd:(tasa?Math.round(c.usd*tasa*100)/100:null),tasa,fuente:tasa?'Binance':'',cobro:c.id,fecha,cuenta:c.mon==='USD'?'Efectivo $':('Banco Bs '+c.quien)});return}
+    openForm(null,{tipo:'ingreso',n:c.n,quien:c.quien,mon:c.mon,monto:c.mon==='USD'?c.usd:(tasa?Math.round(c.usd*tasa*100)/100:null),tasa,fuente:c.fuente==='Binance'?'Binance':'',cobroFuente:c.fuente||'',cobro:c.id,fecha,cuenta:c.mon==='USD'?'Efectivo $':('Banco Bs '+c.quien)});return}
   const ap=e.target.closest('[data-aportar]'); if(ap){const h=hitoById(ap.dataset.aportar);openForm(null,{tipo:'aporte',n:'Aporte '+(h?.n||''),hito:h?.id,mon:'USD',monto:h?.aporte||null,cuenta:'Efectivo $'});return}
   const ga=e.target.closest('[data-gastar]'); if(ga){openForm(null,{tipo:'gasto',hito:ga.dataset.gastar,cat:'Transporte',quien:hitoById(ga.dataset.gastar)?.resp});return}
   const so=e.target.closest('[data-soy]'); if(so&&me){const em=me.email.toLowerCase();write(DB.doc('hogar/config').set({...cfg,usuarios:{...(cfg.usuarios||{}),[em]:so.dataset.soy}}));return}
@@ -524,15 +529,26 @@ async function importSeed(file){
   }catch(e){const el=$('#seedErr');if(el)el.textContent=e?.code==='permission-denied'?'Este usuario no tiene permiso para cargar datos.':'Ese archivo no es el de datos iniciales.'}
 }
 $('#view').addEventListener('change',e=>{if(e.target.id==='seedFile'&&e.target.files[0])importSeed(e.target.files[0])});
+let bcvTried=false;
+async function autoBcv(){
+  if(bcvTried||!db)return; bcvTried=true;
+  const f=today(); if(tasaDia(f).bcv)return;
+  let v=null,src='';
+  try{const owner=location.hostname.split('.')[0], repo=location.pathname.split('/')[1]||'finanzas';
+    const r=await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/main/tasa-bcv.json?t=${Date.now()}`,{cache:'no-store'});
+    if(r.ok){const j=await r.json();const age=Date.now()-Date.parse(j.consultado||0);if(j.usd>0&&age<48*3600e3){v=j.usd;src='bcv.org.ve'}}}catch(e){}
+  if(!v){try{const r=await fetch('https://ve.dolarapi.com/v1/dolares/oficial',{cache:'no-store'});if(r.ok){const j=await r.json();const x=Number(j.promedio||j.venta);if(x>0){v=x;src='DolarAPI (BCV)'}}}catch(e){}}
+  if(v&&!tasaDia(f).bcv)write(db.collection('tasas').doc(f).set({...tasaDia(f),bcv:Math.round(v*10000)/10000,fuenteBcv:src,fecha:f}));
+}
 function start(){
   db=DB; setStatus('Cargando…');
   const fail=e=>setStatus(e?.code==='permission-denied'?'Este correo no tiene acceso a los datos del hogar. Revisa las reglas de Firebase.':'No se pudieron cargar los datos.');
   unsubs.push(db.doc('hogar/config').onSnapshot(s=>{cfg=s.exists?s.data():null;cfgMissing=!s.exists&&!s.metadata.fromCache;
     if(cfg){meName=(cfg.usuarios||{})[(me?.email||'').toLowerCase()]||(me?.email||'').split('@')[0];$('#who').textContent='Hola, '+meName}render()},fail));
   unsubs.push(db.collection('movimientos').onSnapshot(s=>{movs=s.docs.map(d=>({id:d.id,...d.data()}));pending=!!s.metadata.hasPendingWrites;netStatus();render()},fail));
-  unsubs.push(db.collection('tasas').onSnapshot(s=>{const t={};s.docs.forEach(d=>{t[d.id]=d.data()});tasas=t;render()},fail));
+  unsubs.push(db.collection('tasas').onSnapshot(s=>{const t={};s.docs.forEach(d=>{t[d.id]=d.data()});tasas=t;render();if(!s.metadata.fromCache)autoBcv()},fail));
 }
-function stop(){unsubs.forEach(u=>u());unsubs=[];db=null;cfg=null;movs=[];tasas={};cfgMissing=false}
+function stop(){bcvTried=false;unsubs.forEach(u=>u());unsubs=[];db=null;cfg=null;movs=[];tasas={};cfgMissing=false}
 const authMsg=c=>({'auth/invalid-credential':'Correo o contraseña incorrectos.','auth/invalid-email':'Ese correo no es válido.','auth/email-already-in-use':'Ese correo ya tiene cuenta: toca Entrar.','auth/weak-password':'La contraseña debe tener al menos 6 caracteres.','auth/network-request-failed':'Sin conexión. La primera vez necesitas internet.','auth/too-many-requests':'Demasiados intentos. Espera un momento.'}[c]||'No se pudo entrar. Intenta de nuevo.');
 $('#lf').addEventListener('submit',async e=>{e.preventDefault();$('#lErr').textContent='';
   try{await signInWithEmailAndPassword(auth,$('#lE').value.trim(),$('#lP').value)}catch(err){$('#lErr').textContent=authMsg(err.code)}});
