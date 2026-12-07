@@ -1,11 +1,11 @@
 {
-  "name": "Finanzas del Hogar",
-  "short_name": "Finanzas",
+  "name": "Finanzas A&M",
+  "short_name": "Finanzas A&M",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#e8f1fb",
-  "theme_color": "#1f6fd1",
+  "background_color": "#03060c",
+  "theme_color": "#03060c",
   "lang": "es",
   "icons": [
     {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
