@@ -307,6 +307,13 @@ input:focus,select:focus{border-color:#19c3b3;box-shadow:0 0 0 3px rgba(25,195,1
 .chip{background:rgba(25,195,179,.08);border-color:rgba(25,195,179,.3);color:#7ee8da}
 .login form{background:rgba(8,12,20,.88);border:1px solid rgba(25,195,179,.25)}
 .warn-t{color:#f5a524!important;font-weight:600}
+.segs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 2px;scrollbar-width:none}.segs::-webkit-scrollbar{display:none}
+.chip.mchip{flex:0 0 auto;margin:0;width:auto!important;min-width:0!important;border-radius:18px!important;padding:0 12px!important;min-height:34px!important;white-space:nowrap;cursor:pointer;color:var(--ink,#e8f1f8);background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12)}
+.chip.mchip .sub{margin-left:4px;opacity:.7}
+.chip.mchip.on{background:#19c3b3;border-color:#19c3b3;color:#03141a;font-weight:600}.chip.mchip.on .sub{color:#03141a}
+.grp{margin-top:10px;border-top:1px solid var(--line)}
+.grp-h{display:flex;align-items:baseline;gap:8px;padding:10px 0 2px;position:sticky;top:0}
+.grp-h b{font-size:15px;color:#7ee8da}.grp-t{margin-left:auto;font-size:14px}
 </style>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -483,11 +490,42 @@ function vInicio(){
   <section class="card"><h2>Últimos movimientos</h2>${ult.length?ult.map(movRow).join(''):'<p class="empty">Nada registrado en este mes.</p>'}</section>`;
 }
 
+let movTipo='todos', movGrp='tipo';
+const TIPOS=[['todos','Todos'],['gasto','Gastos'],['ingreso','Ingresos'],['cambio','Cambios'],['aporte','Aportes a hitos'],['comision','Comisiones']];
+const tipoDe=m=>esCom(m)?'comision':m.tipo;
 function vMovs(){
   const q=($('#q')?.value||'').toLowerCase();
-  const list=movs.filter(inMes).filter(m=>!q||[m.n,m.cat,m.quien,m.nota,hitoById(m.hito)?.n].join(' ').toLowerCase().includes(q)).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.ts||0)-(a.ts||0));
-  return `<section class="card"><h2>Movimientos de ${esc(mesLbl(mes))}</h2><input class="search" id="q" type="search" placeholder="Buscar por nombre, categoría o persona" value="${esc(q)}">
-  ${list.length?list.map(movRow).join(''):'<p class="empty">No hay movimientos que coincidan.</p>'}</section>`;
+  const base=movs.filter(inMes).filter(m=>!q||[m.n,m.cat,m.quien,m.nota,m.cuenta,hitoById(m.hito)?.n].join(' ').toLowerCase().includes(q));
+  const list=base.filter(m=>movTipo==='todos'||tipoDe(m)===movTipo).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.ts||0)-(a.ts||0));
+  const cnt=k=>k==='todos'?base.length:base.filter(m=>tipoDe(m)===k).length;
+  const chipsT=TIPOS.map(([k,l])=>`<button type="button" class="chip mchip${movTipo===k?' on':''}" data-mt="${k}" aria-pressed="${movTipo===k}">${l} <span class="sub">${cnt(k)}</span></button>`).join('');
+  const GR=[['tipo','Tipo'],['cat','Categoría'],['fecha','Día'],['cuenta','Cuenta'],['quien','Persona']];
+  const tipoLbl={gasto:'Gastos',ingreso:'Ingresos',cambio:'Cambios',aporte:'Aportes a hitos',comision:'Comisiones bancarias'};
+  const key=m=>m.previo?'Antes de la app · no cuenta en el mes':movGrp==='tipo'?tipoLbl[tipoDe(m)]||m.tipo
+    :movGrp==='cat'?(m.tipo==='gasto'?(m.hito?'Hito: '+(hitoById(m.hito)?.n||''):m.cat||'Sin categoría'):tipoLbl[tipoDe(m)])
+    :movGrp==='fecha'?(m.fecha||'')
+    :movGrp==='cuenta'?(m.tipo==='cambio'?(m.cuenta||'')+' → '+(m.cuentaDest||''):m.cuenta||'Sin cuenta')
+    :(m.quien||'—');
+  const PRE='Antes de la app · no cuenta en el mes';
+  const groups={};list.forEach(m=>{const k=key(m);(groups[k]=groups[k]||[]).push(m)});
+  const sgn=m=>m.tipo==='ingreso'?1:m.tipo==='gasto'?-1:0;
+  let ks=Object.keys(groups);
+  if(movGrp==='fecha')ks.sort((a,b)=>b.localeCompare(a));
+  else if(movGrp==='tipo'){const o=Object.values(tipoLbl);ks.sort((a,b)=>o.indexOf(a)-o.indexOf(b))}
+  else ks.sort((a,b)=>groups[b].reduce((s,m)=>s+(m.usd||0),0)-groups[a].reduce((s,m)=>s+(m.usd||0),0));
+  if(groups[PRE])ks=[...ks.filter(k=>k!==PRE),PRE];
+  const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  const title=k=>movGrp==='fecha'&&/^\d{4}-/.test(k)?DIAS[new Date(k+'T12:00').getDay()].replace(/^./,c=>c.toUpperCase())+' '+k.slice(8)+'/'+k.slice(5,7):k;
+  const tot=a=>{a=a.filter(m=>!m.previo);const ing=a.filter(m=>m.tipo==='ingreso').reduce((s,m)=>s+(m.usd||0),0),gas=a.filter(m=>m.tipo==='gasto').reduce((s,m)=>s+(m.usd||0),0),otro=a.filter(m=>!sgn(m)).reduce((s,m)=>s+(m.usd||0),0);
+    return [ing?`<span class="ok-t">+${esc(usd(ing))}</span>`:'',gas?`<span class="over-t">−${esc(usd(gas))}</span>`:'',otro?`<span>→ ${esc(usd(otro))}</span>`:''].filter(Boolean).join(' · ')};
+  const nAct=list.filter(m=>!m.previo).length;
+  const all=list.length?`<div class="row" style="padding:4px 0 10px"><span class="l sub">${nAct} movimiento${nAct===1?'':'s'} del mes</span><span class="num">${tot(list)}</span></div>`:'';
+  const body=ks.map(k=>`<div class="grp"><div class="grp-h"><b>${esc(title(k))}</b><span class="sub">${groups[k].length}</span><span class="num grp-t">${k===PRE?'':tot(groups[k])}</span></div>${groups[k].map(movRow).join('')}</div>`).join('');
+  return `<section class="card"><h2>Movimientos de ${esc(mesLbl(mes))}</h2>
+  <div class="segs" role="group" aria-label="Filtrar por tipo">${chipsT}</div>
+  <div class="row" style="padding:10px 0 4px"><label for="mg" class="sub" style="margin:0">Agrupar por</label><select id="mg" style="max-width:60%">${GR.map(([k,l])=>`<option value="${k}"${movGrp===k?' selected':''}>${l}</option>`).join('')}</select></div>
+  <input class="search" id="q" type="search" placeholder="Buscar por nombre, categoría, cuenta o persona" value="${esc(q)}">
+  ${all}${body||'<p class="empty">No hay movimientos que coincidan.</p>'}</section>`;
 }
 
 function vReportes(){
@@ -827,6 +865,7 @@ $('#view').addEventListener('click',e=>{
     document.querySelectorAll('[data-cuf]').forEach(b=>{const x=cua.found[+b.dataset.cuf];if(!b.checked||x.ya)return;
       write(db.collection('movimientos').doc().set(comDoc(c,x.monto,x.fecha,{n:'Comisión: '+x.desc,ref:x.ref||'',origen:'captura-banco',nota:'Leída de la captura de movimientos'})));x.ya=true});
     cua.msg='Listo. Ahora escribe el saldo del banco arriba para confirmar que la cuenta cuadra.';cuaUpdate();return}
+  const mt=e.target.closest('[data-mt]'); if(mt){movTipo=mt.dataset.mt;if(movTipo!=='todos'&&movGrp==='tipo')movGrp=movTipo==='gasto'?'cat':'fecha';render();return}
   const ed=e.target.closest('[data-edit]'); if(ed){const m=movs.find(x=>x.id===ed.dataset.edit);if(m)openForm(m);return}
   const co=e.target.closest('[data-cobro]'); if(co){const c=(cfg.cobros||[]).find(x=>x.id===co.dataset.cobro);if(!c)return;
     const tasa=c.mon==='VES'&&c.fuente==='Binance'?lastBinance():null;
@@ -837,7 +876,7 @@ $('#view').addEventListener('click',e=>{
   const so=e.target.closest('[data-soy]'); if(so&&me){const em=me.email.toLowerCase();write(DB.doc('hogar/config').set({...cfg,usuarios:{...(cfg.usuarios||{}),[em]:so.dataset.soy}}));return}
   const ve=e.target.closest('[data-ver]'); if(ve){openHito=openHito===ve.dataset.ver?null:ve.dataset.ver;render()}
 });
-$('#view').addEventListener('input',e=>{if(e.target.id==='q')render();if(e.target.id==='cuS'){cua.txt=e.target.value;cuaUpdate()}});
+$('#view').addEventListener('input',e=>{if(e.target.id==='q')render();if(e.target.id==='mg'){movGrp=e.target.value;render()}if(e.target.id==='cuS'){cua.txt=e.target.value;cuaUpdate()}});
 $('#view').addEventListener('toggle',e=>{if(e.target.id==='cuaBox')cua.open=e.target.open},true);
 $('#view').addEventListener('change',e=>{if(e.target.id==='cuA'){cua.cuenta=e.target.value;cua.found=null;cua.msg='';cuaUpdate()}if(e.target.id==='cuImg'&&e.target.files[0])leerMovsBanco(e.target.files[0]);if(e.target.id==='tB')saveTasa('bcv',e.target.value);if(e.target.id==='tN')saveTasa('binance',e.target.value)});
 
