@@ -364,6 +364,7 @@ body.bday #bgwrap{display:none!important}body.bday #bdbg{display:block}
 #bdbg{display:none;position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}
 html.bdayhtml{background:radial-gradient(120% 80% at 50% 0,#2a0b33 0,#14061f 60%,#08030f 100%)}
 body.bday .card h2{color:#ffb3d1}
+.nav button{position:relative}.nbadge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:#ff4d5e;color:#fff;font-size:11px;font-weight:700;line-height:1;vertical-align:2px;position:absolute;top:5px;right:4px;margin:0}
 </style>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -413,7 +414,7 @@ const catOf=m=>CAT_ALIAS[m.cat]||m.cat||'Otros';
 const isFijo=m=>m.tipo==='gasto'&&!!m.fijo;
 const mesF=m=>m.mesFijo||(m.fecha||'').slice(0,7);
 const fijoById=id=>(cfg?.fijos||[]).find(f=>f.id===id);
-let migrando=false;
+let migrando=false,movsListos=false;
 const SUBS={'Mercado':['Supermercado','Carnicería','Frutas y verduras','Panadería'],'Bebé':['Pañales','Leche y fórmula','Ropa de bebé','Salud de bebé'],
   'Transporte':['Gasolina Celica','Gasolina camioneta','Mantenimiento','Estacionamiento y peajes','Taxi y Yummy'],'Salud':['Farmacia','Consultas','Exámenes'],
   'Servicios':['Agua potable','Recargas telefónicas','Gas','Electricidad'],'Hogar':['Limpieza','Reparaciones','Artículos del hogar'],
@@ -535,7 +536,6 @@ function vInicio(){
   const usdCash=sal.filter(c=>c.mon==='USD').reduce((a,c)=>a+c.saldo,0), usdtTot=sal.filter(c=>c.mon==='USDT').reduce((a,c)=>a+c.saldo,0), vesTot=sal.filter(c=>c.mon==='VES').reduce((a,c)=>a+c.saldo,0);
   const alcanza=rate?(totUsd+porCobrar)>=Math.max(0,quedan):true;
   return `
-  ${(()=>{const p=pendientesInicio();return p.length?`<section class="card alerta"><h2>Pendientes</h2>${p.map(e=>evRow(e,true)).join('')}<p class="sub" style="margin:6px 0 0">Vencidos y lo que toca en los próximos 3 días. Todo el mes está en Calendario.</p></section>`:''})()}
   <section class="card"><h2>Cuentas</h2>${salRows}
     ${vCuadre(sal)}
     <details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Agregar cuenta</summary>
@@ -676,8 +676,10 @@ function vHitos(){
 
 function render(){
   try{checkBday()}catch(e){}
+  try{if(movsListos)enlazarFijos()}catch(e){}
   $('#mLbl').textContent=mesLbl(mes);
   document.querySelectorAll('.nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
+  try{const nb=cfg?pendientesInicio().length:0,cb=document.querySelector('.nav [data-tab=cal]');cb.innerHTML='Calendario'+(nb?`<span class="nbadge">${nb>9?'9+':nb}</span>`:'');cb.setAttribute('aria-label',nb?`Calendario, ${nb} pendiente${nb>1?'s':''} por revisar`:'Calendario')}catch(e){}
   if(!cfg){$('#view').innerHTML=cfgMissing?`<section class="card"><h2>Primer uso</h2><p>El hogar todavía no tiene datos. Elige el archivo <b>datos-iniciales.json</b> que te envió Claude para cargar cuentas, saldos, hitos y lo ya invertido.</p><input type="file" id="seedFile" accept="application/json,.json"><p class="err" id="seedErr"></p></section>`:'<section class="card"><p class="empty">Cargando la configuración del hogar…</p></section>';return}
   const em=(me?.email||'').toLowerCase();
   if(em&&!(cfg.usuarios||{})[em]){$('#view').innerHTML=`<section class="card"><h2>¿Quién eres?</h2><p>Es solo la primera vez. Así cada movimiento que registres queda a tu nombre.</p><div class="actions">${(cfg.personas||[]).map(p=>`<button class="btn solid" data-soy="${esc(p)}">${esc(p)}</button>`).join('')}</div></section>`;return}
@@ -769,7 +771,7 @@ function addNuevo(){const name=$('#fNew').value.trim();if(!name)return;
 function autoCat(){
   const n=$('#fN').value.trim().toLowerCase(); if(!n||S.tipo!=='gasto')return;
   const prev=movs.filter(m=>m.tipo==='gasto'&&m.cat&&(m.n||'').toLowerCase()===n).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
-  if(!editId&&!pgVal()){const fj=(cfg.fijos||[]).filter(f=>f.activo!==false).find(f=>(f.kw||[]).some(k=>String(k).split('+').every(w=>n.includes(w))));if(fj){$('#fFj').value='f:'+fj.id;fmOpts();fijoUI();return}}
+  if(!editId&&!pgVal()&&$('#fFj').dataset.manual!=='1'){const fj=(cfg.fijos||[]).filter(f=>f.activo!==false).find(f=>(f.kw||[]).some(k=>String(k).split('+').every(w=>n.includes(w))));if(fj){$('#fFj').value='f:'+fj.id;fmOpts();fijoUI();return}}
   let c=prev?.cat; if(!c){for(const [k,v] of Object.entries(cfg.reglas||{}).sort((x,y)=>y[0].length-x[0].length)){if(n.includes(k.trim())&&(k.endsWith(' ')?(' '+n+' ').includes(' '+k):true)){c=v;break}}}
   if(prev){$('#fC').value=CAT_ALIAS[prev.cat]||prev.cat;fillSubs(prev.sub)}else if(c)setCatSub(c);
 }
@@ -781,7 +783,7 @@ function openForm(m,preset){
   $('#fT').value=p.tasa?nf4.format(p.tasa):''; $('#fF').value=p.fecha||today();
   $('#fQ').value=p.quien||meName||(cfg.personas||[])[0]||''; $('#fQ').disabled=true; $('#fA').value=p.cuenta||((cfg.cuentas||[]).find(c=>c.mon==='VES'&&meName&&c.n.includes(meName))||(cfg.cuentas||[])[0]||{}).n||'';
   $('#fO').value=p.nota||''; $('#fErr').textContent=''; $('#fDel').hidden=!m;
-  $('#fNfU').value='';$('#fNfD').value='';$('#fPlF').value='';$('#fPlU').value='';$('#fPlN').value='3';$('#fCb').dataset.manual=p.cobro?'1':'';
+  $('#fNfU').value='';$('#fNfD').value='';$('#fPlF').value='';$('#fPlU').value='';$('#fPlN').value='3';$('#fCb').dataset.manual=p.cobro?'1':'';$('#fFj').dataset.manual='';
   $('#fFj').value=p.fijo?'f:'+p.fijo:(p.plan&&p.cuota>=0?'c:'+p.plan+':'+p.cuota:''); $('#fCb').value=p.cobro||''; $('#fFm').innerHTML=''; setTipo(p.tipo||'gasto'); if(p.fijo||p.cobro)fmOpts(p.mesFijo); fijoUI(); $('#fH').value=p.hito||''; if(p.cat&&p.cat!==FIJ){$('#fC').value=CAT_ALIAS[p.cat]||p.cat;fillSubs(p.sub)} else if(!p.fijo)autoCat(); else fillSubs();
   if(!m&&(p.tipo||'gasto')==='ingreso'&&!p.cobro)autoCobro();
   $('#fS').checked=p.deSep!==false; $('#sepBox').hidden=!(S.tipo==='gasto'&&$('#fH').value);
@@ -934,7 +936,7 @@ function fiesta(cv,dense){const c=cv.getContext('2d'),dpr=Math.min(2,devicePixel
     c.globalAlpha=1;if(!red)requestAnimationFrame(frame)}
   requestAnimationFrame(frame);return()=>{run=false}}
 let bdStopBg=null,bdStopFx=null;
-function checkBday(){const on=today().slice(5)===BDAY&&meName==='Morelys';
+function checkBday(){const on=today().slice(5)===BDAY&&(meName==='Morelys'||meName==='Álvaro');
   if(on===bdOn)return;bdOn=on;document.body.classList.toggle('bday',on);document.documentElement.classList.toggle('bdayhtml',on);
   if(on){bdStopBg=fiesta($('#bdbg'),false);let seen=false;try{seen=sessionStorage.getItem('bd'+today())==='1'}catch(e){}
     if(!bdShown&&!seen){bdShown=true;$('#bday').hidden=false;bdStopFx=fiesta($('#bdayfx'),true);setTimeout(()=>$('#bdayOk').focus(),300)}}
@@ -954,7 +956,7 @@ function eventos(m){
     ev.push({k:'ing',id:c.id,n:c.n,usd:c.usd||0,f:fechaDia(m,c.dia||15),hecho:r.length>0,movs:r,signo:1,quien:c.quien})});
   (cfg?.planes||[]).forEach(p=>(p.cuotas||[]).forEach((q,i)=>{if((q.f||'').slice(0,7)!==m)return;const r=movs.filter(x=>x.plan===p.id&&x.cuota===i);
     ev.push({k:'cuota',id:p.id,i,n:p.n+' · cuota '+(i+1)+' de '+p.cuotas.length,usd:q.usd||0,f:q.f,hecho:r.length>0,movs:r,signo:-1,tipo:p.tipo})}));
-  const hoy=today(), ini=cfg?.inicioCal||'';
+  const hoy=today(), ini=cfg?.inicioCal||hoy.slice(0,7)+'-01';
   return ev.filter(e=>e.hecho||e.f>=ini).map(e=>({...e,estado:e.hecho?'hecho':e.f<hoy?'vencido':'pendiente'})).sort((a,b)=>a.f.localeCompare(b.f)||a.signo-b.signo);
 }
 function diasHasta(f){return Math.round((Date.parse(f)-Date.parse(today()))/864e5)}
@@ -988,7 +990,8 @@ function vCal(){
   const prox=[...eventos(hoy.slice(0,7)),...eventos(shift(hoy.slice(0,7),1))].filter(e=>!e.hecho&&diasHasta(e.f)>=0&&diasHasta(e.f)<=15);
   const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
   const selLbl=DIAS[new Date(calSel+'T12:00').getDay()].replace(/^./,c=>c.toUpperCase())+' '+ddmm(calSel);
-  return `<section class="card"><h2>Calendario · ${esc(mesLbl(mes))}</h2>
+  const pend=pendientesInicio();
+  return `${pend.length?`<section class="card alerta"><h2>Por revisar</h2>${pend.map(e=>evRow(e,true)).join('')}<p class="sub" style="margin:6px 0 0">Lo vencido y lo que toca en los próximos 3 días.</p></section>`:''}<section class="card"><h2>Calendario · ${esc(mesLbl(mes))}</h2>
     <div class="grid2">
       <div class="mini"><span class="sub">Por pagar</span><b class="num ${porPagar?'over-t':''}">${usd0(porPagar)}</b><span class="sub">pagado ${usd0(pagado)}</span></div>
       <div class="mini"><span class="sub">Ingresos por recibir</span><b class="num">${usd0(porRec)}</b><span class="sub">recibido ${usd0(rec)}</span></div>
@@ -1020,6 +1023,20 @@ function vProgramados(){
     <details class="padd"><summary>+ Agregar ingreso fijo</summary><div class="pform"><input id="niN" placeholder="Nombre, ej. Quincena Álvaro" aria-label="Nombre del ingreso"><select id="niQ" aria-label="Quién">${(cfg.personas||[]).map(p=>`<option>${esc(p)}</option>`).join('')}</select><select id="niM" aria-label="Moneda"><option value="VES">Bolívares</option><option value="USD">Dólares</option></select><input id="niU" inputmode="decimal" placeholder="Monto en $" aria-label="Monto en dólares"><input id="niD" inputmode="numeric" placeholder="Día del mes" aria-label="Día del mes"><button class="btn solid" id="niOk">Agregar</button><span class="sub" id="niE"></span></div></details>
     <h3 class="ph3">Cuotas y préstamos</h3>${plRows||'<p class="sub">Ninguno. Se crean al registrar una compra a cuotas, como Cashea.</p>'}
   </section>`;
+}
+const MESES_N=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+let enlazando=false;
+function enlazarFijos(){
+  if(enlazando||!cfg||!db||!(cfg.catVersion>=4)||!(cfg.fijos||[]).length||cfg.enlaceFijos>=1)return; enlazando=true;
+  const ini=cfg.inicioCal||'', usados=new Set(movs.filter(m=>m.fijo).map(m=>m.fijo+'|'+mesF(m)));
+  const cand=movs.filter(m=>m.tipo==='gasto'&&!m.fijo&&!m.previo&&(m.fecha||'')>=ini).sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')||(a.ts||0)-(b.ts||0));
+  cand.forEach(m=>{const n=(m.n||'').toLowerCase();
+    const f=(cfg.fijos||[]).find(f=>(f.kw||[]).some(k=>String(k).split('+').every(w=>n.includes(w))));if(!f)return;
+    let mf=m.fecha.slice(0,7);const mi=MESES_N.findIndex(x=>new RegExp('\\b'+x+'\\b').test(n));
+    if(mi>=0){let y=+m.fecha.slice(0,4);if(mi+1<+m.fecha.slice(5,7)-1)y++;mf=y+'-'+pad(mi+1)}
+    if(usados.has(f.id+'|'+mf))return;usados.add(f.id+'|'+mf);
+    write(db.collection('movimientos').doc(m.id).set({...Object.fromEntries(Object.entries(m).filter(([k])=>k!=='id')),fijo:f.id,mesFijo:mf,cat:FIJ,sub:''}))});
+  DB.doc('hogar/config').set({...cfg,enlaceFijos:1}).catch(()=>{enlazando=false});
 }
 function setCfg(n){cfg=n;write(DB.doc('hogar/config').set(n));render()}
 function confirmar(b,txt){if(b.dataset.armed==='1')return true;b.dataset.armed='1';const o=b.textContent;b.textContent=txt;setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent=o}},3000);return false}
@@ -1108,7 +1125,7 @@ $('#fF').onchange=()=>{chips();conv();if(fijoSel()||$('#fCb').value)fmOpts($('#f
 $('#fN').onchange=()=>{autoCat();chips()};
 $('#fA').onchange=()=>{const c=cuenta($('#fA').value);if(S.tipo==='cambio'){chips();conv();return}if(c)setMon(c.mon);else conv();chips()};
 $('#fD').onchange=()=>{chips();conv()};
-$('#fFj').onchange=()=>{$('#fFm').innerHTML='';if(fijoSel())fmOpts();fijoUI()};
+$('#fFj').onchange=()=>{$('#fFj').dataset.manual='1';$('#fFm').innerHTML='';if(fijoSel())fmOpts();fijoUI()};
 $('#fCb').onchange=()=>{$('#fCb').dataset.manual='1';$('#fFm').innerHTML='';const c=(cfg.cobros||[]).find(x=>x.id===$('#fCb').value);if(c){fmOpts();S.cobroFuente=c.fuente||'';chips()}fijoUI()};
 ['fPlN','fPlU','fPlF','fPlE'].forEach(id=>{$('#'+id).addEventListener('input',planPreview);$('#'+id).addEventListener('change',planPreview)});
 $('#fC').onchange=()=>{if($('#fC').value==='__new'){newKind='cat';$('#fNewL').textContent='Nombre de la nueva categoría';$('#newBox').hidden=false;$('#subWrap').hidden=true;$('#fNew').focus()}else fillSubs()};
@@ -1189,7 +1206,7 @@ function start(){
   const fail=e=>setStatus(e?.code==='permission-denied'?'Este correo no tiene acceso a los datos del hogar. Revisa las reglas de Firebase.':'No se pudieron cargar los datos.');
   unsubs.push(db.doc('hogar/config').onSnapshot(s=>{cfg=s.exists?s.data():null;cfgMissing=!s.exists&&!s.metadata.fromCache;
     if(cfg){meName=(cfg.usuarios||{})[(me?.email||'').toLowerCase()]||(me?.email||'').split('@')[0];$('#who').textContent='Hola, '+meName;migrarCategorias()}render()},fail));
-  unsubs.push(db.collection('movimientos').onSnapshot(s=>{movs=s.docs.map(d=>({id:d.id,...d.data()}));pending=!!s.metadata.hasPendingWrites;netStatus();render()},fail));
+  unsubs.push(db.collection('movimientos').onSnapshot(s=>{movs=s.docs.map(d=>({id:d.id,...d.data()}));if(!s.metadata.fromCache)movsListos=true;pending=!!s.metadata.hasPendingWrites;netStatus();render()},fail));
   unsubs.push(db.collection('tasas').onSnapshot(s=>{const t={};s.docs.forEach(d=>{t[d.id]=d.data()});tasas=t;render();if(!s.metadata.fromCache)autoBcv()},fail));
 }
 function stop(){bcvTried=false;unsubs.forEach(u=>u());unsubs=[];db=null;cfg=null;movs=[];tasas={};cfgMissing=false}
