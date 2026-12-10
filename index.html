@@ -31,7 +31,7 @@ button{cursor:pointer}
 </style>
 </head>
 <body>
-<div id="bgwrap" aria-hidden="true"><div id="bgcam"><canvas id="bgfx"></canvas></div><canvas id="bokeh"></canvas></div>
+<canvas id="bdbg" aria-hidden="true"></canvas><div id="bgwrap" aria-hidden="true"><div id="bgcam"><canvas id="bgfx"></canvas></div><canvas id="bokeh"></canvas></div>
 <style>
 .app{max-width:520px;margin:0 auto;padding:16px 16px 120px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
@@ -134,6 +134,11 @@ input,select,textarea{width:100%;min-height:44px;font-size:16px;border:1px solid
   <div class="actions"><button type="submit" class="btn solid">Entrar</button><button type="button" class="btn" id="lNew">Crear cuenta</button></div>
   <p class="sub" style="margin:14px 0 0">La primera vez, toca Crear cuenta con tu correo y una contraseña de al menos 6 caracteres.</p>
 </form>
+</div>
+<div id="bday" hidden role="dialog" aria-modal="true" aria-labelledby="bdayT">
+  <canvas id="bdayfx" aria-hidden="true"></canvas>
+  <div class="bd-in"><p class="bd-k" aria-hidden="true">🎂</p><h1 id="bdayT">¡Feliz cumpleaños!</h1><p class="bd-n">Morelys</p>
+  <p class="bd-s">Con amor, Álvaro</p><button type="button" class="btn solid" id="bdayOk">Entrar</button></div>
 </div>
 <nav class="nav" aria-label="Secciones"><div>
   <button data-tab="inicio" aria-current="page">Inicio</button>
@@ -348,6 +353,17 @@ input:focus,select:focus{border-color:#19c3b3;box-shadow:0 0 0 3px rgba(25,195,1
 .padd summary{cursor:pointer;color:#7ee8da;font-size:13px;padding:6px 0}.pform{display:grid;gap:6px;padding:4px 0 8px}
 .subbox{margin-top:10px;padding:10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
 .nav button{font-size:11.5px!important;padding:0 2px;letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bday{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 90% at 50% 20%,#3a0f3f 0,#1a0827 55%,#0a0414 100%);text-align:center}
+#bday[hidden]{display:none}#bdayfx{position:absolute;inset:0;width:100%;height:100%}
+.bd-in{position:relative;padding:24px;animation:bdpop .9s cubic-bezier(.2,1.4,.4,1) both}
+.bd-k{font-size:64px;margin:0}#bday h1{font-family:Lora,Georgia,serif;font-size:clamp(40px,12vw,64px);line-height:1.05;margin:8px 0 6px;color:#ffd36e;text-shadow:0 0 28px rgba(255,170,80,.55)}
+.bd-n{font-family:Lora,Georgia,serif;font-size:clamp(34px,10vw,52px);margin:0;color:#ffb3d1;text-shadow:0 0 22px rgba(255,120,180,.55)}
+.bd-s{color:#f3d9ff;margin:14px 0 22px;font-size:16px}#bdayOk{min-width:160px;background:linear-gradient(135deg,#ff5fa2,#ffb347)!important;color:#2a0718!important;border:0}
+@keyframes bdpop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+body.bday #bgwrap{display:none!important}body.bday #bdbg{display:block}
+#bdbg{display:none;position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}
+html.bdayhtml{background:radial-gradient(120% 80% at 50% 0,#2a0b33 0,#14061f 60%,#08030f 100%)}
+body.bday .card h2{color:#ffb3d1}
 </style>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -659,6 +675,7 @@ function vHitos(){
 }
 
 function render(){
+  try{checkBday()}catch(e){}
   $('#mLbl').textContent=mesLbl(mes);
   document.querySelectorAll('.nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
   if(!cfg){$('#view').innerHTML=cfgMissing?`<section class="card"><h2>Primer uso</h2><p>El hogar todavía no tiene datos. Elige el archivo <b>datos-iniciales.json</b> que te envió Claude para cargar cuentas, saldos, hitos y lo ya invertido.</p><input type="file" id="seedFile" accept="application/json,.json"><p class="err" id="seedErr"></p></section>`:'<section class="card"><p class="empty">Cargando la configuración del hogar…</p></section>';return}
@@ -897,6 +914,33 @@ async function leerSoporte(file){
 }
 
 
+
+/* ---------- cumpleaños de Morelys: solo el 10 de diciembre ---------- */
+const BDAY='12-10';let bdOn=false,bdShown=false;
+function fiesta(cv,dense){const c=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1);let W,H,ps=[],bl=[],run=true;
+  const fit=()=>{W=cv.clientWidth||innerWidth;H=cv.clientHeight||innerHeight;cv.width=W*dpr;cv.height=H*dpr;c.setTransform(dpr,0,0,dpr,0,0)};fit();addEventListener('resize',fit);
+  const col=['#ff5fa2','#ffd36e','#7ee8da','#b18cff','#ff8a3d','#ffffff'];
+  const nC=dense?140:60,nB=dense?9:6;
+  for(let i=0;i<nC;i++)ps.push({x:Math.random()*W,y:Math.random()*H,vy:.6+Math.random()*1.6,vx:-.4+Math.random()*.8,r:Math.random()*6.28,vr:-.1+Math.random()*.2,w:5+Math.random()*6,h:3+Math.random()*4,c:col[i%col.length]});
+  for(let i=0;i<nB;i++)bl.push({x:Math.random()*W,y:H*.3+Math.random()*H,v:.35+Math.random()*.6,s:18+Math.random()*16,c:col[i%5],ph:Math.random()*6});
+  const red=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function frame(t){if(!run)return;c.clearRect(0,0,W,H);
+    bl.forEach(b=>{if(!red){b.y-=b.v;if(b.y<-b.s*3){b.y=H+b.s*2;b.x=Math.random()*W}}const x=b.x+Math.sin(t/900+b.ph)*10;
+      c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=1;c.beginPath();c.moveTo(x,b.y+b.s);c.quadraticCurveTo(x+6,b.y+b.s*1.8,x,b.y+b.s*2.6);c.stroke();
+      c.globalAlpha=dense?.9:.55;c.fillStyle=b.c;c.beginPath();c.ellipse(x,b.y,b.s*.8,b.s,0,0,6.28);c.fill();
+      c.fillStyle='rgba(255,255,255,.45)';c.beginPath();c.ellipse(x-b.s*.3,b.y-b.s*.35,b.s*.16,b.s*.28,-.4,0,6.28);c.fill();c.globalAlpha=1});
+    ps.forEach(p=>{if(!red){p.y+=p.vy;p.x+=p.vx+Math.sin(t/600+p.r)*.3;p.r+=p.vr;if(p.y>H+10){p.y=-10;p.x=Math.random()*W}}
+      c.save();c.translate(p.x,p.y);c.rotate(p.r);c.globalAlpha=dense?.95:.5;c.fillStyle=p.c;c.fillRect(-p.w/2,-p.h/2,p.w,p.h);c.restore()});
+    c.globalAlpha=1;if(!red)requestAnimationFrame(frame)}
+  requestAnimationFrame(frame);return()=>{run=false}}
+let bdStopBg=null,bdStopFx=null;
+function checkBday(){const on=today().slice(5)===BDAY&&meName==='Morelys';
+  if(on===bdOn)return;bdOn=on;document.body.classList.toggle('bday',on);document.documentElement.classList.toggle('bdayhtml',on);
+  if(on){bdStopBg=fiesta($('#bdbg'),false);let seen=false;try{seen=sessionStorage.getItem('bd'+today())==='1'}catch(e){}
+    if(!bdShown&&!seen){bdShown=true;$('#bday').hidden=false;bdStopFx=fiesta($('#bdayfx'),true);setTimeout(()=>$('#bdayOk').focus(),300)}}
+  else{bdStopBg&&bdStopBg();bdStopFx&&bdStopFx();$('#bday').hidden=true}}
+$('#bdayOk').onclick=()=>{$('#bday').hidden=true;bdStopFx&&bdStopFx();try{sessionStorage.setItem('bd'+today(),'1')}catch(e){}};
+setInterval(()=>{try{checkBday()}catch(e){}},60000);
 /* ---------- calendario: pagos e ingresos programados ---------- */
 const lastDay=m=>new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();
 const fechaDia=(m,d)=>m+'-'+pad(Math.min(+d||1,lastDay(m)));
