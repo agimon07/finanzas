@@ -373,6 +373,14 @@ body.bday .card h2{color:#ffb3d1}
 .mtag{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px;margin-right:6px;background:rgba(255,255,255,.08)}
 .mtag.t-ingreso{background:rgba(25,195,179,.16);color:#7ee8da}.mtag.t-gasto{background:rgba(255,77,94,.14);color:#ff9aa5}.mtag.t-cambio{background:rgba(90,168,255,.16);color:#9ccaff}.mtag.t-aporte{background:rgba(245,165,36,.16);color:#f5c26b}
 #tipoSeg{grid-template-columns:repeat(5,minmax(0,1fr))}#tipoSeg button{font-size:12.5px;padding:0 2px}
+.progd>summary{cursor:pointer;list-style:none}.progd>summary::-webkit-details-marker{display:none}.progd>summary::after{content:' ›';color:#7ee8da}.progd[open]>summary::after{content:' ⌄'}
+.mini.go{font:inherit;color:inherit;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:4px;width:100%;-webkit-tap-highlight-color:transparent}
+.mini.go:active{transform:scale(.98)}.mini.go:focus-visible,.go-h:focus-visible{outline:2px solid #19c3b3;outline-offset:2px}
+.mini.go .bar{margin:2px 0}.chev{color:#7ee8da;font-weight:700;margin-left:2px}
+.go-h{all:unset;cursor:pointer;display:block;width:100%}
+.p-al{color:#9cc8ff}.p-mo{color:#ffb0cf}
+.row.acc-p-al{box-shadow:inset 3px 0 0 rgba(110,170,255,.65);padding-left:12px!important;background:linear-gradient(90deg,rgba(110,170,255,.07),transparent 60%)}
+.row.acc-p-mo{box-shadow:inset 3px 0 0 rgba(255,130,185,.65);padding-left:12px!important;background:linear-gradient(90deg,rgba(255,130,185,.07),transparent 60%)}
 </style>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -518,19 +526,23 @@ function proyeccion(){
 }
 
 function bar(v,max){const p=max>0?Math.min(100,v/max*100):(v>0?100:0);return `<div class="bar"><i class="${max>0&&v>max?'over':''}" style="width:${p}%"></i></div>`}
+function pcls(t){t=String(t||'');return /Álvaro|Alvaro/.test(t)?'p-al':/Morelys/.test(t)?'p-mo':''}
+function pspan(t){const c=pcls(t);return c?`<span class="${c}">${esc(t)}</span>`:esc(t)}
+function pdet(t){return String(t||'').split(' → ').map(pspan).join(' → ')}
 function movRowC(m){
   const tr=m.tipo==='cambio', t=tr?(esTransf(m.mon,m.monDest)?'Transferencia':'Cambio'):m.tipo==='ingreso'?'Ingreso':m.tipo==='aporte'?'Aporte':esCom(m)?'Comisión':isFijo(m)?'Fijo':(m.hito?'Hito':catOf(m));
-  const det=tr?(m.cuenta||'')+' → '+(m.cuentaDest||''):m.tipo==='aporte'?(hitoById(m.hito)?.n||''):isFijo(m)?(fijoById(m.fijo)?.n||'')+(mesF(m)!==(m.fecha||'').slice(0,7)?' · cubre '+mesLbl(mesF(m)):''):m.hito?(hitoById(m.hito)?.n||''):(m.sub||m.cuenta||'');
+  const corto=x=>String(x||'').replace(/^Banco /,'');
+  const det=tr?corto(m.cuenta)+' → '+corto(m.cuentaDest):m.tipo==='aporte'?(hitoById(m.hito)?.n||''):isFijo(m)?(fijoById(m.fijo)?.n||'')+(mesF(m)!==(m.fecha||'').slice(0,7)?' · cubre '+mesLbl(mesF(m)):''):m.hito?(hitoById(m.hito)?.n||''):(m.sub||m.cuenta||'');
   const cls=m.tipo==='ingreso'?'ok-t':m.tipo==='gasto'?'over-t':'', sg=m.tipo==='ingreso'?'+':m.tipo==='gasto'?'−':'';
   const main=tr?fmtMon(m.montoDest,m.monDest):fmtMon(m.monto,m.mon);
-  return `<button class="mrow" data-edit="${esc(m.id)}"><span class="mrow-l"><span class="mrow-n">${esc(m.n||'Sin nombre')}</span><span class="mrow-s"><span class="mtag t-${esc(m.tipo)}">${esc(t)}</span>${det?esc(det)+' · ':''}${esc(m.quien||'')}${m.previo?' · antes de la app':''}</span></span><span class="mrow-r"><b class="num ${cls}">${sg}${esc(main)}</b>${m.mon!=='USD'||tr?`<span class="mrow-s">≈ ${esc(usd(m.usd))}</span>`:''}</span></button>`;
+  return `<button class="mrow" data-edit="${esc(m.id)}"><span class="mrow-l"><span class="mrow-n">${esc(m.n||'Sin nombre')}</span><span class="mrow-s"><span class="mtag t-${esc(m.tipo)}">${esc(t)}</span>${det?pdet(det)+' · ':''}${pspan(m.quien||'')}${m.previo?' · antes de la app':''}</span></span><span class="mrow-r"><b class="num ${cls}">${sg}${esc(main)}</b>${m.mon!=='USD'||tr?`<span class="mrow-s">≈ ${esc(usd(m.usd))}</span>`:''}</span></button>`;
 }
 function movRow(m){
   const h=m.hito?hitoById(m.hito):null;
   const sign=m.tipo==='ingreso'?'+':m.tipo==='aporte'||m.tipo==='cambio'?'→ ':'−';
   const what=m.tipo==='cambio'?(esTransf(m.mon,m.monDest)?'Transferencia · ':'Cambio · ')+(m.cuenta||'')+' → '+(m.cuentaDest||''):m.tipo==='aporte'?'Aporte · '+(h?h.n:''):isFijo(m)?'Fijo · '+(fijoById(m.fijo)?.n||'')+(mesF(m)!==(m.fecha||'').slice(0,7)?' · cubre '+mesLbl(mesF(m)):''):(h?h.n:catOf(m)+(m.sub?' · '+m.sub:''));
   return `<button class="row" data-edit="${esc(m.id)}" style="width:100%;border:0;background:none;text-align:left;padding:8px 0">
-  <span class="l"><b>${esc(m.n||'Sin nombre')}</b><br><span class="sub">${esc(what)} · ${esc(m.quien||'')} · ${esc((m.fecha||'').slice(8))}/${esc((m.fecha||'').slice(5,7))}${m.previo?' · antes de la app':''}</span></span>
+  <span class="l"><b>${esc(m.n||'Sin nombre')}</b><br><span class="sub">${pdet(what)} · ${pspan(m.quien||'')} · ${esc((m.fecha||'').slice(8))}/${esc((m.fecha||'').slice(5,7))}${m.previo?' · antes de la app':''}</span></span>
   <span class="num" style="text-align:right"><b class="${m.tipo==='ingreso'?'ok-t':''}">${sign}${usd(m.usd)}</b>${m.tipo!=='cambio'&&m.mon==='VES'?`<br><span class="sub">${esc(bs(m.monto))} a ${esc(nf.format(m.tasa||0))}</span>`:m.tipo==='cambio'||m.mon==='USDT'?`<br><span class="sub">${esc(m.tipo==='cambio'?fmtMon(m.monto,m.mon)+' → '+fmtMon(m.montoDest,m.monDest):fmtMon(m.monto,m.mon))}${m.tasa?' a '+esc(nf.format(m.tasa)):''}</span>`:''}</span></button>`;
 }
 
@@ -540,7 +552,7 @@ function vInicio(){
   const totUsd=sal.reduce((a,c)=>a+(c.mon==='VES'?(rate?c.saldo/rate:0):c.saldo),0);
   const salRows=sal.map(c=>{const q=(cfg?.cuadres||{})[c.n], dias=q?Math.round((Date.parse(today())-Date.parse(q.fecha))/864e5):null, ok=q&&Math.abs((q.saldo??NaN)-c.saldo)<0.01;
     const st=c.mon==='USD'?'':q?(ok?`<span class="sub ok-t">Cuadrada ${esc(q.fecha.slice(8)+'/'+q.fecha.slice(5,7))}</span>`:dias>=7?`<span class="sub warn-t">Sin cuadrar hace ${dias} días</span>`:`<span class="sub">Cuadrada ${esc(q.fecha.slice(8)+'/'+q.fecha.slice(5,7))}, con movimientos después</span>`):'<span class="sub warn-t">Nunca cuadrada</span>';
-    return `<div class="row"><span class="l">${esc(c.n)}${st?'<br>'+st:''}</span><span class="num" style="text-align:right"><b>${esc(fmtMon(c.saldo,c.mon))}</b>${c.mon==='VES'&&rate?`<br><span class="sub">≈ ${esc(usd(c.saldo/rate))}</span>`:''}</span></div>`}).join('');
+    const pc=pcls(c.n);return `<div class="row${pc?' acc-'+pc:''}"><span class="l"><span class="${pc}" style="font-weight:600">${esc(c.n)}</span>${st?'<br>'+st:''}</span><span class="num" style="text-align:right"><b>${esc(fmtMon(c.saldo,c.mon))}</b>${c.mon==='VES'&&rate?`<br><span class="sub">≈ ${esc(usd(c.saldo/rate))}</span>`:''}</span></div>`}).join('');
   const cobros=(cfg?.cobros||[]).filter(c=>!c.mes||c.mes===mes).map(c=>{const hecho=movs.some(m=>m.cobro===c.id&&inMes(m));return `<div class="row"><span class="l">${esc(c.n)}<br><span class="sub">Día ${esc(c.dia)} · ${c.mon==='VES'?'Bs':'efectivo'} · ${esc(usd0(c.usd))}</span></span>${hecho?'<span class="ok-t">Recibido</span>':`<button class="btn" data-cobro="${esc(c.id)}">Confirmar</button>`}</div>`}).join('');
   const top=Object.entries(s.cats).sort((a,b)=>b[1]-a[1]).slice(0,3);
   const ult=s.ms.slice().sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.ts||0)-(a.ts||0)).slice(0,5);
@@ -562,10 +574,11 @@ function vInicio(){
   </section>
   <section class="card"><h2>Sobres del mes</h2>
     <div class="grid2">
-      <div class="mini"><span class="sub">Ingresos</span><b class="num">${usd0(s.ingUsd)}</b><span class="sub">plan ${usd0(cfg?.ingresoFijo)}</span></div>
-      <div class="mini"><span class="sub">Fondo de emergencia</span><b class="num">${usd0(s.apoFondo)}</b><span class="sub">${s.antes?'recibe lo que sobre del mes':'plan '+usd0(s.planAhorro)+' + IPF'}</span></div>
-      <div class="mini"><span class="sub">Hitos y proyectos</span><b class="num">${usd0(s.gasHitos+s.apoHitos)}</b><span class="sub">${s.gasHitos||s.apoHitos?'pagado '+usd0(s.gasHitos)+' · separado '+usd0(s.apoHitos):'nada este mes'}${s.antes?'':' · plan '+usd0(s.planHitos)}</span></div>
-      <div class="mini"><span class="sub">Gastos del mes</span><b class="num">${usd0(s.libreUsd+s.fijoUsd)}</b><span class="sub">plan ${usd0(s.planLibre)} · fijos ${usd0(s.fijoUsd)} de ${usd0(s.fijosPlan)}</span></div>
+      ${(()=>{const fh=hitoById('fondo'),fs=fh?hitoStats(fh):null,gm=s.libreUsd+s.fijoUsd,queda=s.planLibre-gm,esp=cfg?.ingresoFijo||0;
+      return `<button class="mini go" data-go="ingresos"><span class="sub">Ingresos recibidos</span><b class="num">${usd0(s.ingUsd)}</b>${bar(s.ingUsd,esp)}<span class="sub">de ${usd0(esp)} esperados</span></button>
+      <button class="mini go" data-go="gastos"><span class="sub">Gastado del plan</span><b class="num ${gm>s.planLibre?'over-t':''}">${usd0(gm)}</b>${bar(gm,s.planLibre)}<span class="sub">${queda>=0?'quedan '+usd0(queda)+' de '+usd0(s.planLibre):'pasado por '+usd0(-queda)}</span></button>
+      <button class="mini go" data-go="hitos"><span class="sub">Hitos y proyectos</span><b class="num">${usd0(s.gasHitos+s.apoHitos)}</b><span class="sub">pagado o separado este mes</span></button>
+      <button class="mini go" data-go="fondo"><span class="sub">Fondo de emergencia</span><b class="num">${usd0(fs?fs.avance:s.apoFondo)}</b><span class="sub">${fh?'de '+usd0(fh.meta)+' · este mes +'+usd0(s.apoFondo):'este mes +'+usd0(s.apoFondo)}</span></button>`})()}
     </div>
   </section>
   <section class="card"><h2>Tasa BCV</h2>
@@ -573,8 +586,12 @@ function vInicio(){
     <details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Corregir a mano</summary><div style="margin-top:8px"><label for="tB">BCV de hoy (Bs por $)</label><input id="tB" inputmode="decimal" value="${t.bcv?esc(nf.format(t.bcv)):''}" placeholder="Bs por $"></div></details>
     <p class="sub" style="margin:8px 0 0">Se carga sola cada día desde el BCV. La tasa Binance se pide al registrar un ingreso en bolívares.</p>
   </section>
-  <section class="card"><h2>Dónde se va más</h2>${top.length?top.map(([c,v])=>`<div class="row"><span class="l">${esc(c)}</span><b class="num">${usd(v)}</b></div>`).join(''):'<p class="empty">Aún no hay gastos este mes. Toca + para registrar el primero.</p>'}</section>
-  <section class="card"><h2>Últimos movimientos</h2>${ult.length?ult.map(movRow).join(''):'<p class="empty">Nada registrado en este mes.</p>'}</section>`;
+  ${(()=>{const hoy=today(),act=hoy.slice(0,7)===mes,ini='1',fin=act?String(+hoy.slice(8)):String(lastDay(mes)),tot=Object.values(s.cats).reduce((a,v)=>a+v,0);
+    const per=act?`del ${ini} al ${fin} de ${MESES_N[+mes.slice(5,7)-1]}`:`de todo ${MESES_N[+mes.slice(5,7)-1]}`;
+    const t5=Object.entries(s.cats).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    return `<section class="card"><button class="go-h" data-go="gastos"><h2 style="margin:0">Dónde se va más</h2></button>
+    <p class="sub" style="margin:4px 0 8px">Gastos variables ${esc(per)}${act?' (va el mes)':''}. Total ${esc(usd(tot))}. No incluye fijos, hitos ni comisiones.</p>
+    ${t5.length?t5.map(([c,v])=>`<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span class="l">${esc(c)}</span><span class="num"><b>${esc(usd(v))}</b> <span class="sub">${tot?Math.round(v/tot*100):0}%</span></span></div>${bar(v,tot)}</div>`).join(''):'<p class="empty">Aún no hay gastos variables este mes.</p>'}</section>`})()}`;
 }
 
 let movTipo='todos', movGrp='fecha', openCats=new Set();
@@ -993,7 +1010,7 @@ function cuandoTxt(e){const d=diasHasta(e.f);if(e.estado==='hecho')return e.sign
 function accionEv(e){if(e.estado==='hecho')return '';const l=e.signo>0?'Registrar':'Pagar';
   return `<button class="btn" data-ev="${esc(e.k)}" data-evid="${esc(e.id)}" data-evi="${e.i??''}" data-evm="${e.f.slice(0,7)}">${l}</button>`}
 function evRow(e,conFecha){const st=e.estado==='hecho'?'ok-t':e.estado==='vencido'?(e.signo>0?'warn-t':'over-t'):'';
-  return `<div class="row"><span class="l">${esc(e.n)}<br><span class="sub ${st}">${conFecha?esc(ddmm(e.f))+' · ':''}${esc(cuandoTxt(e))}</span></span><span class="num" style="text-align:right">${e.usd?(e.signo>0?'+':'−')+esc(usd(e.usd)):'<span class="sub warn-t">monto por definir</span>'}${accionEv(e)?'<br>'+accionEv(e):''}</span></div>`}
+  return `<div class="row"><span class="l">${pspan(e.n)}<br><span class="sub ${st}">${conFecha?esc(ddmm(e.f))+' · ':''}${esc(cuandoTxt(e))}</span></span><span class="num" style="text-align:right">${e.usd?(e.signo>0?'+':'−')+esc(usd(e.usd)):'<span class="sub warn-t">monto por definir</span>'}${accionEv(e)?'<br>'+accionEv(e):''}</span></div>`}
 function pendientesInicio(){const hoy=today(),m=hoy.slice(0,7);
   return [...eventos(shift(m,-1)),...eventos(m),...eventos(shift(m,1))].filter(e=>e.estado==='vencido'||(e.estado==='pendiente'&&diasHasta(e.f)<=3));}
 function abrirEvento(k,id,i,m){
@@ -1003,10 +1020,10 @@ function abrirEvento(k,id,i,m){
   else if(k==='cuota'){const p=planById(id),q=p?.cuotas?.[+i];if(!q)return;const b=bcvHoy()?.v;
     openForm(null,{tipo:'gasto',n:p.n+' · cuota '+(+i+1),plan:p.id,cuota:+i,cat:p.cat,sub:p.sub,mon:'VES',tasa:b||null,monto:b?Math.round(q.usd*b*100)/100:null,fuente:'BCV'})}
 }
-let calSel='';
+let calSel='',progOpen=false;
 function vCal(){
   const ev=eventos(mes), hoy=today();
-  if(!calSel||calSel.slice(0,7)!==mes)calSel=hoy.slice(0,7)===mes?hoy:(ev[0]?.f||mes+'-01');
+  if(!calSel||calSel.slice(0,7)!==mes){const v=ev.find(e=>e.estado==='vencido'&&e.signo<0);calSel=v?v.f:hoy.slice(0,7)===mes?hoy:(ev[0]?.f||mes+'-01')}
   const sumE=(f)=>ev.filter(f).reduce((a,e)=>a+e.usd,0);
   const porPagar=sumE(e=>e.signo<0&&!e.hecho), pagado=sumE(e=>e.signo<0&&e.hecho), porRec=sumE(e=>e.signo>0&&!e.hecho), rec=sumE(e=>e.signo>0&&e.hecho);
   const first=new Date(+mes.slice(0,4),+mes.slice(5,7)-1,1).getDay(), off=(first+6)%7, n=lastDay(mes);
@@ -1018,12 +1035,7 @@ function vCal(){
   const prox=[...eventos(hoy.slice(0,7)),...eventos(shift(hoy.slice(0,7),1))].filter(e=>!e.hecho&&diasHasta(e.f)>=0&&diasHasta(e.f)<=15);
   const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
   const selLbl=DIAS[new Date(calSel+'T12:00').getDay()].replace(/^./,c=>c.toUpperCase())+' '+ddmm(calSel);
-  const pend=pendientesInicio();
-  return `${pend.length?`<section class="card alerta"><h2>Por revisar</h2>${pend.map(e=>evRow(e,true)).join('')}<p class="sub" style="margin:6px 0 0">Lo vencido y lo que toca en los próximos 3 días.</p></section>`:''}<section class="card"><h2>Calendario · ${esc(mesLbl(mes))}</h2>
-    <div class="grid2">
-      <div class="mini"><span class="sub">Por pagar</span><b class="num ${porPagar?'over-t':''}">${usd0(porPagar)}</b><span class="sub">pagado ${usd0(pagado)}</span></div>
-      <div class="mini"><span class="sub">Ingresos por recibir</span><b class="num">${usd0(porRec)}</b><span class="sub">recibido ${usd0(rec)}</span></div>
-    </div>
+  return `<section class="card"><h2>Calendario · ${esc(mesLbl(mes))}</h2>
     <div class="cgrid chead"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
     <div class="cgrid">${cells}</div>
     <div class="clegend sub"><span><i class="cdot due"></i>por pagar</span><span><i class="cdot late"></i>vencido</span><span><i class="cdot ok"></i>hecho</span><span><i class="cdot in"></i>ingreso</span><span><i class="cdot mv"></i>movimientos</span></div>
@@ -1033,7 +1045,6 @@ function vCal(){
     ${dMv.length?`<p class="sub" style="margin:10px 0 2px">Movimientos de este día</p>${dMv.map(movRow).join('')}`:''}
     ${!dEv.length&&!dMv.length?'<p class="empty">Nada programado ni registrado este día.</p>':''}
   </section>
-  <section class="card"><h2>Próximos 15 días</h2>${prox.length?prox.map(e=>evRow(e,true)).join(''):'<p class="empty">No hay pagos ni ingresos en los próximos 15 días.</p>'}</section>
   ${vProgramados()}`;
 }
 function vProgramados(){
@@ -1043,14 +1054,14 @@ function vProgramados(){
   const cbRows=cb.map(c=>`<div class="prow"><span class="l">${esc(c.n)}<br><span class="sub">${esc(c.quien||'')} · ${esc(c.mon==='USD'?'dólares':'bolívares')}</span></span><label class="sub">$<input data-pc="usd" data-pid="${esc(c.id)}" inputmode="decimal" value="${c.usd?esc(nf.format(c.usd)):''}" aria-label="Monto de ${esc(c.n)}"></label><label class="sub">día<input data-pc="dia" data-pid="${esc(c.id)}" inputmode="numeric" value="${esc(c.dia||'')}" aria-label="Día de ${esc(c.n)}"></label><button class="btn ghost" data-pcx="${esc(c.id)}" aria-label="Quitar ${esc(c.n)}">Quitar</button></div>`).join('');
   const plRows=pl.map(p=>{const pag=(p.cuotas||[]).filter((q,i)=>movs.some(x=>x.plan===p.id&&x.cuota===i)).length, tot=(p.cuotas||[]).length, falta=(p.cuotas||[]).filter((q,i)=>!movs.some(x=>x.plan===p.id&&x.cuota===i)).reduce((a,q)=>a+(q.usd||0),0), sig=(p.cuotas||[]).find((q,i)=>!movs.some(x=>x.plan===p.id&&x.cuota===i));
     return `<div class="row"><span class="l">${esc(p.n)} <span class="pill">${esc(p.tipo||'Cuotas')}</span><br><span class="sub">${pag} de ${tot} cuotas pagadas${sig?' · próxima '+esc(ddmm(sig.f)):' · terminado'}</span></span><span class="num" style="text-align:right">${falta?'faltan '+esc(usd(falta)):'<span class="ok-t">listo</span>'}<br><button class="btn ghost" data-plx="${esc(p.id)}">Quitar</button></span></div>`}).join('');
-  return `<section class="card"><h2>Programados</h2>
-    <p class="sub" style="margin:0 0 8px">Lo que se repite o tiene fecha. Lo nuevo se crea al registrar un gasto (Tipo de pago → nuevo pago fijo o compra a cuotas) o aquí abajo. Los montos van en dólares.</p>
+  return `<section class="card"><details class="progd"${progOpen?' open':''}><summary><h2 style="margin:0;display:inline">Programados</h2> <span class="sub">${fj.length} fijos · ${cb.length} ingresos · ${pl.length} cuotas</span></summary>
+    <p class="sub" style="margin:8px 0 8px">Lo que se repite o tiene fecha. Lo nuevo se crea al registrar un gasto (Tipo de pago → nuevo pago fijo o compra a cuotas) o aquí abajo. Los montos van en dólares.</p>
     <h3 class="ph3">Pagos fijos mensuales</h3>${fjRows||'<p class="sub">Ninguno.</p>'}
     <details class="padd"><summary>+ Agregar pago fijo</summary><div class="pform"><input id="nfN" placeholder="Nombre, ej. Gimnasio" aria-label="Nombre del pago fijo"><input id="nfU" inputmode="decimal" placeholder="Monto en $" aria-label="Monto en dólares"><input id="nfD" inputmode="numeric" placeholder="Día del mes" aria-label="Día del mes"><select id="nfC" aria-label="Categoría">${catOpts}</select><button class="btn solid" id="nfOk">Agregar</button><span class="sub" id="nfE"></span></div></details>
     <h3 class="ph3">Ingresos fijos</h3>${cbRows||'<p class="sub">Ninguno.</p>'}
     <details class="padd"><summary>+ Agregar ingreso fijo</summary><div class="pform"><input id="niN" placeholder="Nombre, ej. Quincena Álvaro" aria-label="Nombre del ingreso"><select id="niQ" aria-label="Quién">${(cfg.personas||[]).map(p=>`<option>${esc(p)}</option>`).join('')}</select><select id="niM" aria-label="Moneda"><option value="VES">Bolívares</option><option value="USD">Dólares</option></select><input id="niU" inputmode="decimal" placeholder="Monto en $" aria-label="Monto en dólares"><input id="niD" inputmode="numeric" placeholder="Día del mes" aria-label="Día del mes"><button class="btn solid" id="niOk">Agregar</button><span class="sub" id="niE"></span></div></details>
     <h3 class="ph3">Cuotas y préstamos</h3>${plRows||'<p class="sub">Ninguno. Se crean al registrar una compra a cuotas, como Cashea.</p>'}
-  </section>`;
+  </details></section>`;
 }
 const MESES_N=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 let enlazando=false;
@@ -1133,7 +1144,7 @@ async function leerMovsBanco(file){
   if($('#cuMsg'))$('#cuMsg').textContent=cua.msg; cuaUpdate();
 }
 /* ---------- eventos ---------- */
-document.querySelector('.nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;render();window.scrollTo(0,0)}});
+document.querySelector('.nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;if(tab==='cal')calSel='';render();window.scrollTo(0,0)}});
 $('#mPrev').onclick=()=>{mes=shift(mes,-1);render()};
 $('#mNext').onclick=()=>{mes=shift(mes,1);render()};
 $('#fab').onclick=()=>openForm();
@@ -1177,6 +1188,9 @@ $('#view').addEventListener('click',e=>{
       write(db.collection('movimientos').doc().set(comDoc(c,x.monto,x.fecha,{n:'Comisión: '+x.desc,ref:x.ref||'',origen:'captura-banco',nota:'Leída de la captura de movimientos'})));x.ya=true});
     cua.msg='Listo. Ahora escribe el saldo del banco arriba para confirmar que la cuenta cuadra.';cuaUpdate();return}
   const mt=e.target.closest('[data-mt]'); if(mt){movTipo=mt.dataset.mt;movGrp='fecha';render();return}
+  const go=e.target.closest('[data-go]'); if(go){const g=go.dataset.go;
+    if(g==='ingresos'){tab='movs';movTipo='ingreso';movGrp='fecha'}else if(g==='gastos'){tab='reportes'}else{tab='hitos'}
+    render();window.scrollTo(0,0);if(g==='fondo'){const el=document.querySelector('[data-aportar="fondo"]');el&&el.closest('.card')?.scrollIntoView({block:'start'})}return}
   const cd=e.target.closest('[data-cday]'); if(cd){calSel=cd.dataset.cday;render();return}
   const ev=e.target.closest('[data-ev]'); if(ev){abrirEvento(ev.dataset.ev,ev.dataset.evid,ev.dataset.evi,ev.dataset.evm);return}
   if(e.target.dataset?.pfx){if(confirmar(e.target,'¿Quitar?'))setCfg({...cfg,fijos:(cfg.fijos||[]).map(f=>f.id===e.target.dataset.pfx?{...f,activo:false}:f)});return}
@@ -1199,7 +1213,7 @@ $('#view').addEventListener('click',e=>{
   const ve=e.target.closest('[data-ver]'); if(ve){openHito=openHito===ve.dataset.ver?null:ve.dataset.ver;render()}
 });
 $('#view').addEventListener('input',e=>{if(e.target.id==='q')render();if(e.target.id==='mg'){movGrp=e.target.value;render()}if(e.target.id==='cuS'){cua.txt=e.target.value;cuaUpdate()}});
-$('#view').addEventListener('toggle',e=>{if(e.target.id==='cuaBox')cua.open=e.target.open;const c=e.target.dataset?.catd;if(c){e.target.open?openCats.add(c):openCats.delete(c)}},true);
+$('#view').addEventListener('toggle',e=>{if(e.target.classList?.contains('progd'))progOpen=e.target.open;if(e.target.id==='cuaBox')cua.open=e.target.open;const c=e.target.dataset?.catd;if(c){e.target.open?openCats.add(c):openCats.delete(c)}},true);
 $('#view').addEventListener('change',e=>{const ds=e.target.dataset||{};
   if(ds.pf||ds.pc){const v=ds.pf||ds.pc,raw=v==='dia'?parseInt(e.target.value):num(e.target.value);if(!(raw>0)||(v==='dia'&&raw>31)){e.target.value='';return}
     const val=v==='dia'?raw:Math.round(raw*100)/100,key=ds.pf?'fijos':'cobros';setCfg({...cfg,[key]:(cfg[key]||[]).map(x=>x.id===ds.pid?{...x,[v]:val}:x)});return}
