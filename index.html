@@ -387,15 +387,14 @@ body.bday .card h2{color:#ffb3d1}
 .icat>summary .l{flex:1;min-width:0}.icat .dot{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
 .icat .pct{display:inline-block;min-width:40px;text-align:right;color:var(--ink-2,#9fb3c8);font-size:13px}
 .icat[open]>summary{color:#7ee8da}.icat-b{padding:0 0 10px 20px;border-left:2px solid rgba(25,195,179,.3);margin:0 0 8px 4px}
-.acols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:4px}
-.acol{display:flex;flex-direction:column;gap:6px;min-width:0}
-.acol-h{font-weight:700;font-size:15px;padding:0 2px 2px;border-bottom:1px solid var(--line);margin-bottom:2px}
-.acc{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--line);min-width:0;-webkit-tap-highlight-color:transparent}
-.acc:active{transform:scale(.98)}.acc:focus-visible{outline:2px solid #19c3b3;outline-offset:2px}
-.acc-t{font-size:12.5px;color:var(--ink-2,#9fb3c8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.acc-v{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.acc-s{font-size:11.5px;color:var(--ink-2,#9fb3c8)}
-.acol-t{display:flex;justify-content:space-between;align-items:baseline;padding:4px 2px 0;font-size:13px;color:var(--ink-2,#9fb3c8)}.acol-t b{color:var(--ink,#e8f1f8);font-size:14px}
-.acom{margin-top:12px}.acom-l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:4px}
+.agrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+.ahead{margin:4px 0 2px}.acol-h{font-weight:700;font-size:15px;padding:0 4px 4px;border-bottom:1px solid var(--line)}
+.arow-h{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--ink-2,#9fb3c8);margin:12px 2px 5px}.arow-h b{color:var(--ink,#e8f1f8)}
+.acc{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--line);min-width:0;height:100%;-webkit-tap-highlight-color:transparent}
+.acc:active{transform:scale(.98)}.acc:focus-visible{outline:2px solid #19c3b3;outline-offset:2px}.acc-x{cursor:default;align-items:center;justify-content:center;color:var(--ink-2,#9fb3c8)}
+.acc-v{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.acc-s{font-size:11.5px;color:var(--ink-2,#9fb3c8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.atot{padding:8px 10px;border-radius:12px;background:rgba(25,195,179,.08);border:1px solid rgba(25,195,179,.25);text-align:left}.atot b{font-size:16px}
+.aall{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(25,195,179,.14);border:1px solid rgba(25,195,179,.35)}.aall b{font-size:18px}
 </style>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -733,7 +732,7 @@ function vHitos(){
 
 function render(){
   try{checkBday()}catch(e){}
-  try{if(movsListos)enlazarFijos()}catch(e){}
+  try{if(movsListos){enlazarFijos();dividirEfectivo();repartoEfectivo()}}catch(e){}
   $('#mLbl').textContent=mesLbl(mes);
   document.querySelectorAll('.nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
   try{const nb=cfg?pendientesInicio().length:0,cb=document.querySelector('.nav [data-tab=cal]');cb.innerHTML='Calendario'+(nb?`<span class="nbadge">${nb>9?'9+':nb}</span>`:'');cb.setAttribute('aria-label',nb?`Calendario, ${nb} pendiente${nb>1?'s':''} por revisar`:'Calendario')}catch(e){}
@@ -847,7 +846,7 @@ function openForm(m,preset){
   $('#shT').textContent=m?'Editar movimiento':'Registrar';
   $('#fN').value=p.n||''; $('#fM').value=(p.tipo==='cambio'&&p.montoDest!=null)?nf.format(p.montoDest):p.monto!=null?nf.format(p.monto):'';
   $('#fT').value=p.tasa?nf4.format(p.tasa):''; $('#fF').value=p.fecha||today();
-  $('#fQ').value=p.quien||meName||(cfg.personas||[])[0]||''; $('#fQ').disabled=true; $('#fA').value=p.cuenta||((cfg.cuentas||[]).find(c=>c.mon==='VES'&&meName&&c.n.includes(meName))||(cfg.cuentas||[])[0]||{}).n||'';
+  $('#fQ').value=p.quien||meName||(cfg.personas||[])[0]||''; $('#fQ').disabled=true; $('#fA').value=p.cuenta||((cfg.cuentas||[]).find(c=>c.mon===(p.mon||'VES')&&meName&&c.n.includes(meName))||(cfg.cuentas||[]).find(c=>c.mon==='VES'&&meName&&c.n.includes(meName))||(cfg.cuentas||[])[0]||{}).n||'';
   $('#fO').value=p.nota||''; $('#fErr').textContent=''; $('#fDel').hidden=!m;
   $('#fNfU').value='';$('#fNfD').value='';$('#fPlF').value='';$('#fPlU').value='';$('#fPlN').value='3';$('#fCb').dataset.manual=p.cobro?'1':'';$('#fFj').dataset.manual='';
   S.modo=p.tipo==='cambio'?(p.monDest&&p.mon===p.monDest?'transfer':'cambio'):'';
@@ -1102,24 +1101,55 @@ function enlazarFijos(){
     write(db.collection('movimientos').doc(m.id).set({...Object.fromEntries(Object.entries(m).filter(([k])=>k!=='id')),fijo:f.id,mesFijo:mf,cat:FIJ,sub:''}))});
   DB.doc('hogar/config').set({...cfg,enlaceFijos:1}).catch(()=>{enlazando=false});
 }
+let dividiendo=false;
+function dividirEfectivo(){
+  if(dividiendo||!cfg||!db||cfg.efectivoSplit>=1||!(cfg.catVersion>=4))return;
+  const per=cfg.personas||[];if(per.length<2)return;
+  const ef=(cfg.cuentas||[]).find(c=>c.mon==='USD'&&!per.some(p=>c.n.includes(p)));
+  if(!ef){DB.doc('hogar/config').set({...cfg,efectivoSplit:1});dividiendo=true;return}
+  dividiendo=true;const base=ef.n.replace(/\s*\$\s*$/,'').trim()||'Efectivo', nom=p=>base+' '+p, dueno=per.includes('Álvaro')?'Álvaro':per[0];
+  const nuevas=per.map(p=>({...ef,n:nom(p),inicial:p===dueno?(ef.inicial||0):0}));
+  const cuentas=(cfg.cuentas||[]).flatMap(c=>c.n===ef.n?nuevas:[c]);
+  movs.filter(m=>m.cuenta===ef.n||m.cuentaDest===ef.n).forEach(m=>{const q=per.includes(m.quien)?m.quien:dueno;const d={...Object.fromEntries(Object.entries(m).filter(([k])=>k!=='id'))};
+    if(d.cuenta===ef.n)d.cuenta=nom(q);if(d.cuentaDest===ef.n)d.cuentaDest=nom(q);write(db.collection('movimientos').doc(m.id).set(d))});
+  const cuadres={...(cfg.cuadres||{})};delete cuadres[ef.n];
+  DB.doc('hogar/config').set({...cfg,cuentas,cuadres,efectivoSplit:1}).catch(()=>{dividiendo=false});
+}
+let repartiendo=false;
+function repartoEfectivo(){
+  if(repartiendo||!cfg||!db||!(cfg.efectivoSplit>=1)||cfg.efectivoReparto>=1)return;
+  const per=cfg.personas||[], cA=(cfg.cuentas||[]).find(c=>c.mon==='USD'&&c.n.includes('Álvaro')), cM=(cfg.cuentas||[]).find(c=>c.mon==='USD'&&c.n.includes('Morelys'));
+  if(!cA||!cM)return;
+  if(movs.some(m=>(m.cuenta||'').startsWith('Efectivo')&&!per.some(p=>(m.cuenta||'').includes(p))))return; // aún se están moviendo los movimientos
+  repartiendo=true;
+  const sal=saldos(), sA=sal.find(c=>c.n===cA.n)?.saldo||0, sM=sal.find(c=>c.n===cM.n)?.saldo||0, tot=Math.round((sA+sM)*100)/100;
+  const tA=Math.min(400,Math.max(0,tot)), tM=Math.round((tot-tA)*100)/100;
+  const cuentas=(cfg.cuentas||[]).map(c=>c.n===cA.n?{...c,inicial:Math.round(((c.inicial||0)+tA-sA)*100)/100}:c.n===cM.n?{...c,inicial:Math.round(((c.inicial||0)+tM-sM)*100)/100}:c);
+  DB.doc('hogar/config').set({...cfg,cuentas,efectivoReparto:1,efectivoRepartoInfo:{fecha:today(),total:tot,alvaro:tA,morelys:tM}}).catch(()=>{repartiendo=false});
+}
 function setCfg(n){cfg=n;write(DB.doc('hogar/config').set(n));render()}
 function confirmar(b,txt){if(b.dataset.armed==='1')return true;b.dataset.armed='1';const o=b.textContent;b.textContent=txt;setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent=o}},3000);return false}
 /* ---------- cuadre con el banco y comisiones ---------- */
 const cua={open:false,cuenta:'',txt:'',found:null,msg:''};
 function vCuentas(sal,rate){
-  const per=(cfg.personas||[]), orden=['Morelys','Álvaro'].filter(p=>per.includes(p)).concat(per.filter(p=>!['Morelys','Álvaro'].includes(p)));
+  const per=(cfg.personas||[]), orden=['Álvaro','Morelys'].filter(p=>per.includes(p)).concat(per.filter(p=>!['Morelys','Álvaro'].includes(p)));
   const dueño=c=>orden.find(p=>c.n.includes(p))||'';
-  const tipoLbl=c=>{let t=c.n;orden.forEach(p=>t=t.replace(p,''));t=t.replace(/\s{2,}/g,' ').trim();const m=c.mon==='VES'?'Bs':c.mon==='USD'?'USD':'USDT';
-    return (new RegExp('\\b'+(m==='USD'?'(USD|\\$)':m)+'\\b','i').test(t)||(m==='USD'&&t.includes('$')))?t:(t?t+' · '+m:m)};
+  const tipoK=c=>{let t=c.n;orden.forEach(p=>t=t.replace(p,''));t=t.replace(/\$/g,'').replace(/\s{2,}/g,' ').trim();const m=c.mon==='VES'?'Bs':c.mon==='USD'?'$':'USDT';
+    return new RegExp('(^|\\s)'+m.replace('$','\\$')+'(\\s|$)').test(t)?t:(t?t+(m==='$'?' $':' · '+m):m)};
   const enUsd=c=>c.mon==='VES'?(rate?c.saldo/rate:0):c.saldo;
-  const est=c=>{if(c.mon==='USD')return '';const q=(cfg?.cuadres||{})[c.n],d=q?Math.round((Date.parse(today())-Date.parse(q.fecha))/864e5):null,ok=q&&Math.abs((q.saldo??NaN)-c.saldo)<0.01;
-    return q?(ok?'Cuadrada '+ddmm(q.fecha):d>=7?'Sin cuadrar hace '+d+' días':'Cuadrada '+ddmm(q.fecha)+', con movimientos después'):'Nunca cuadrada'};
-  const item=c=>`<button class="acc" data-acc="${esc(c.n)}" aria-label="${esc(c.n)}: ${esc(fmtMon(c.saldo,c.mon))}. Toca para cuadrar"><span class="acc-t">${esc(tipoLbl(c))}</span><b class="num acc-v">${esc(fmtMon(c.saldo,c.mon))}</b>${c.mon==='VES'&&rate?`<span class="acc-s">≈ ${esc(usd(enUsd(c)))}</span>`:''}${est(c)?`<span class="acc-s">${esc(est(c))}</span>`:''}</button>`;
-  const cols=orden.map(p=>{const l=sal.filter(c=>dueño(c)===p);if(!l.length)return '';const t=l.reduce((a,c)=>a+enUsd(c),0);
-    return `<div class="acol"><div class="acol-h">${esc(p)}</div>${l.map(item).join('')}<div class="acol-t"><span>Total</span><b class="num">≈ ${esc(usd(t))}</b></div></div>`}).filter(Boolean);
-  const com=sal.filter(c=>!dueño(c));
-  return `<div class="acols">${cols.join('')}</div>${com.length?`<div class="acom"><div class="acol-h">De los dos</div><div class="acom-l">${com.map(item).join('')}</div></div>`:''}
-    ${rate?'':'<p class="sub" style="margin:6px 0 0">Los totales en dólares usan la tasa BCV; aún no hay tasa de hoy.</p>'}`;
+  const est=c=>{const q=(cfg?.cuadres||{})[c.n],d=q?Math.round((Date.parse(today())-Date.parse(q.fecha))/864e5):null,ok=q&&Math.abs((q.saldo??NaN)-c.saldo)<0.01;
+    return q?(ok?'Cuadrada '+ddmm(q.fecha):d>=7?'Sin cuadrar hace '+d+' días':'Cuadrada '+ddmm(q.fecha)+', con mov. después'):'Nunca cuadrada'};
+  const cell=c=>c?`<button class="acc" data-acc="${esc(c.n)}" aria-label="${esc(c.n)}: ${esc(fmtMon(c.saldo,c.mon))}. Toca para cuadrar"><b class="num acc-v">${esc(fmtMon(c.saldo,c.mon))}</b><span class="acc-s">${c.mon==='VES'&&rate?'≈ '+esc(usd(enUsd(c))):'&nbsp;'}</span><span class="acc-s">${esc(est(c))}</span></button>`:'<div class="acc acc-x" aria-hidden="true">—</div>';
+  const mine=sal.filter(c=>dueño(c)), com=sal.filter(c=>!dueño(c));
+  const tipos=[...new Set(mine.map(tipoK))];
+  const rows=tipos.map(t=>{const cs=orden.map(p=>mine.find(c=>dueño(c)===p&&tipoK(c)===t));const ex=cs.filter(Boolean);const sm=ex.length>1&&ex.every(c=>c.mon===ex[0].mon)?ex.reduce((a,c)=>a+c.saldo,0):null;
+    return `<div class="arow-h"><span>${esc(t)}</span>${sm!=null?`<span>De los dos: <b class="num">${esc(fmtMon(sm,ex[0].mon))}</b></span>`:''}</div><div class="agrid">${cs.map(cell).join('')}</div>`}).join('');
+  const tots=orden.map(p=>mine.filter(c=>dueño(c)===p).reduce((a,c)=>a+enUsd(c),0)), comT=com.reduce((a,c)=>a+enUsd(c),0), all=tots.reduce((a,v)=>a+v,0)+comT;
+  return `<div class="agrid ahead">${orden.map(p=>`<div class="acol-h">${esc(p)}</div>`).join('')}</div>${rows}
+    ${com.length?`<div class="arow-h"><span>De los dos</span></div><div class="agrid">${com.map(c=>`<div>${cell(c)}<span class="acc-s" style="display:block;padding:2px 4px">${esc(c.n)}</span></div>`).join('')}</div>`:''}
+    <div class="arow-h"><span>Total de cada uno</span></div><div class="agrid">${tots.map(t=>`<div class="atot"><b class="num">≈ ${esc(usd(t))}</b></div>`).join('')}</div>
+    <div class="aall"><span>Total de los dos</span><b class="num">≈ ${esc(usd(all))}</b></div>
+    <p class="sub" style="margin:4px 0 0">Bolívares a tasa BCV${rate?' ('+esc(nf.format(rate))+')':' (sin tasa de hoy)'}. Toca una cuenta para cuadrarla.</p>`;
 }
 function vCuadre(sal){
   if(!cua.cuenta||!sal.some(c=>c.n===cua.cuenta))cua.cuenta=(sal.find(c=>c.mon==='VES'&&meName&&c.n.includes(meName))||sal.find(c=>c.mon==='VES')||sal[0]||{}).n||'';
