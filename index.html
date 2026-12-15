@@ -381,6 +381,12 @@ body.bday .card h2{color:#ffb3d1}
 .p-al{color:#9cc8ff}.p-mo{color:#ffb0cf}
 .row.acc-p-al{box-shadow:inset 3px 0 0 rgba(110,170,255,.65);padding-left:12px!important;background:linear-gradient(90deg,rgba(110,170,255,.07),transparent 60%)}
 .row.acc-p-mo{box-shadow:inset 3px 0 0 rgba(255,130,185,.65);padding-left:12px!important;background:linear-gradient(90deg,rgba(255,130,185,.07),transparent 60%)}
+.stack{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:4px 0 10px;background:rgba(255,255,255,.06)}.stack i{display:block;height:100%}
+.icat{border-top:1px solid var(--line)}.icat:first-of-type{border-top:0}
+.icat>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 0;-webkit-tap-highlight-color:transparent}.icat>summary::-webkit-details-marker{display:none}
+.icat>summary .l{flex:1;min-width:0}.icat .dot{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+.icat .pct{display:inline-block;min-width:40px;text-align:right;color:var(--ink-2,#9fb3c8);font-size:13px}
+.icat[open]>summary{color:#7ee8da}.icat-b{padding:0 0 10px 20px;border-left:2px solid rgba(25,195,179,.3);margin:0 0 8px 4px}
 </style>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -529,6 +535,8 @@ function bar(v,max){const p=max>0?Math.min(100,v/max*100):(v>0?100:0);return `<d
 function pcls(t){t=String(t||'');return /Álvaro|Alvaro/.test(t)?'p-al':/Morelys/.test(t)?'p-mo':''}
 function pspan(t){const c=pcls(t);return c?`<span class="${c}">${esc(t)}</span>`:esc(t)}
 function pdet(t){return String(t||'').split(' → ').map(pspan).join(' → ')}
+function movRowD(m){const pc=pcls(m.quien);
+  return `<button class="mrow" data-edit="${esc(m.id)}"><span class="mrow-l"><span class="mrow-n">${esc(m.n||'Sin nombre')}</span><span class="mrow-s">${esc((m.fecha||'').slice(8)+'/'+(m.fecha||'').slice(5,7))}${m.sub?' · '+esc(m.sub):''} · ${pspan(m.quien||'')}</span></span><span class="mrow-r"><b class="num">${esc(usd(m.usd))}</b>${m.mon==='VES'?`<span class="mrow-s">${esc(bs(m.monto))}</span>`:''}</span></button>`}
 function movRowC(m){
   const tr=m.tipo==='cambio', t=tr?(esTransf(m.mon,m.monDest)?'Transferencia':'Cambio'):m.tipo==='ingreso'?'Ingreso':m.tipo==='aporte'?'Aporte':esCom(m)?'Comisión':isFijo(m)?'Fijo':(m.hito?'Hito':catOf(m));
   const corto=x=>String(x||'').replace(/^Banco /,'');
@@ -551,8 +559,8 @@ function vInicio(){
   const sal=saldos(), bh=bcvHoy(), rate=bh?.v, lb=lastBinance();
   const totUsd=sal.reduce((a,c)=>a+(c.mon==='VES'?(rate?c.saldo/rate:0):c.saldo),0);
   const salRows=sal.map(c=>{const q=(cfg?.cuadres||{})[c.n], dias=q?Math.round((Date.parse(today())-Date.parse(q.fecha))/864e5):null, ok=q&&Math.abs((q.saldo??NaN)-c.saldo)<0.01;
-    const st=c.mon==='USD'?'':q?(ok?`<span class="sub ok-t">Cuadrada ${esc(q.fecha.slice(8)+'/'+q.fecha.slice(5,7))}</span>`:dias>=7?`<span class="sub warn-t">Sin cuadrar hace ${dias} días</span>`:`<span class="sub">Cuadrada ${esc(q.fecha.slice(8)+'/'+q.fecha.slice(5,7))}, con movimientos después</span>`):'<span class="sub warn-t">Nunca cuadrada</span>';
-    const pc=pcls(c.n);return `<div class="row${pc?' acc-'+pc:''}"><span class="l"><span class="${pc}" style="font-weight:600">${esc(c.n)}</span>${st?'<br>'+st:''}</span><span class="num" style="text-align:right"><b>${esc(fmtMon(c.saldo,c.mon))}</b>${c.mon==='VES'&&rate?`<br><span class="sub">≈ ${esc(usd(c.saldo/rate))}</span>`:''}</span></div>`}).join('');
+    const st=c.mon==='USD'?'':q?(ok?`<span class="sub ok-t">Cuadrada ${esc(q.fecha.slice(8)+'/'+q.fecha.slice(5,7))}</span>`:dias>=7?`<span class="sub">Sin cuadrar hace ${dias} días</span>`:`<span class="sub">Cuadrada ${esc(q.fecha.slice(8)+'/'+q.fecha.slice(5,7))}, con movimientos después</span>`):'<span class="sub">Nunca cuadrada</span>';
+    const pc=pcls(c.n);return `<div class="row"><span class="l"><span class="${pc}" style="font-weight:600">${esc(c.n)}</span>${st?'<br>'+st:''}</span><span class="num" style="text-align:right"><b>${esc(fmtMon(c.saldo,c.mon))}</b>${c.mon==='VES'&&rate?`<br><span class="sub">≈ ${esc(usd(c.saldo/rate))}</span>`:''}</span></div>`}).join('');
   const cobros=(cfg?.cobros||[]).filter(c=>!c.mes||c.mes===mes).map(c=>{const hecho=movs.some(m=>m.cobro===c.id&&inMes(m));return `<div class="row"><span class="l">${esc(c.n)}<br><span class="sub">Día ${esc(c.dia)} · ${c.mon==='VES'?'Bs':'efectivo'} · ${esc(usd0(c.usd))}</span></span>${hecho?'<span class="ok-t">Recibido</span>':`<button class="btn" data-cobro="${esc(c.id)}">Confirmar</button>`}</div>`}).join('');
   const top=Object.entries(s.cats).sort((a,b)=>b[1]-a[1]).slice(0,3);
   const ult=s.ms.slice().sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.ts||0)-(a.ts||0)).slice(0,5);
@@ -586,15 +594,23 @@ function vInicio(){
     <details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Corregir a mano</summary><div style="margin-top:8px"><label for="tB">BCV de hoy (Bs por $)</label><input id="tB" inputmode="decimal" value="${t.bcv?esc(nf.format(t.bcv)):''}" placeholder="Bs por $"></div></details>
     <p class="sub" style="margin:8px 0 0">Se carga sola cada día desde el BCV. La tasa Binance se pide al registrar un ingreso en bolívares.</p>
   </section>
-  ${(()=>{const hoy=today(),act=hoy.slice(0,7)===mes,ini='1',fin=act?String(+hoy.slice(8)):String(lastDay(mes)),tot=Object.values(s.cats).reduce((a,v)=>a+v,0);
-    const per=act?`del ${ini} al ${fin} de ${MESES_N[+mes.slice(5,7)-1]}`:`de todo ${MESES_N[+mes.slice(5,7)-1]}`;
-    const t5=Object.entries(s.cats).sort((a,b)=>b[1]-a[1]).slice(0,5);
-    return `<section class="card"><button class="go-h" data-go="gastos"><h2 style="margin:0">Dónde se va más</h2></button>
-    <p class="sub" style="margin:4px 0 8px">Gastos variables ${esc(per)}${act?' (va el mes)':''}. Total ${esc(usd(tot))}. No incluye fijos, hitos ni comisiones.</p>
-    ${t5.length?t5.map(([c,v])=>`<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span class="l">${esc(c)}</span><span class="num"><b>${esc(usd(v))}</b> <span class="sub">${tot?Math.round(v/tot*100):0}%</span></span></div>${bar(v,tot)}</div>`).join(''):'<p class="empty">Aún no hay gastos variables este mes.</p>'}</section>`})()}`;
+  ${(()=>{const hoy=today(),act=hoy.slice(0,7)===mes,fin=act?String(+hoy.slice(8)):String(lastDay(mes)),tot=Object.values(s.cats).reduce((a,v)=>a+v,0);
+    const per=act?`del 1 al ${fin} de ${MESES_N[+mes.slice(5,7)-1]}`:`de todo ${MESES_N[+mes.slice(5,7)-1]}`;
+    const all=Object.entries(s.cats).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+    const PAL=['#19c3b3','#f5a524','#b18cff','#ff8a3d','#8fd18f','#ffd36e','#7ee8da','#d9b38c','#c9a0ff','#a7b4c2','#e7e07a'];
+    const col=i=>PAL[i%PAL.length], pc=v=>tot?v/tot*100:0, pct=v=>{const x=pc(v);return x>0&&x<1?'<1%':Math.round(x)+'%'};
+    const stack=tot?`<div class="stack" role="img" aria-label="Reparto del 100% de los gastos variables">${all.map(([c,v],i)=>`<i style="width:${pc(v)}%;background:${col(i)}" title="${esc(c)}"></i>`).join('')}</div>`:'';
+    const det=(c)=>{const ms=s.libre.filter(m=>catOf(m)===c).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.ts||0)-(a.ts||0)), ct=ms.reduce((a,m)=>a+(m.usd||0),0);
+      const bs={};ms.forEach(m=>{const k=m.sub||'Sin subcategoría';bs[k]=(bs[k]||0)+(m.usd||0)});const subs=Object.entries(bs).sort((a,b)=>b[1]-a[1]);
+      return `<div class="icat-b">${subs.length>1||subs[0]?.[0]!=='Sin subcategoría'?`<div class="sub" style="margin:2px 0 6px">${subs.map(([k,v])=>`${esc(k)} <b>${esc(usd(v))}</b> (${ct?Math.round(v/ct*100):0}%)`).join(' · ')}</div>`:''}
+        <div class="sub" style="margin-bottom:2px">${ms.length} pago${ms.length===1?'':'s'} ${esc(per)}</div>${ms.map(movRowD).join('')}</div>`};
+    return `<section class="card"><h2 style="margin:0">Dónde se va más</h2>
+    <p class="sub" style="margin:4px 0 8px">Gastos variables ${esc(per)}${act?' (va el mes)':''}. <b>100% = ${esc(usd(tot))}</b>. Sin fijos, hitos ni comisiones. Toca una categoría para ver sus pagos.</p>
+    ${stack}
+    ${all.length?all.map(([c,v],i)=>`<details class="icat" data-icat="${esc(c)}"${openICats.has(c)?' open':''}><summary><span class="dot" style="background:${col(i)}"></span><span class="l">${esc(c)}</span><span class="num"><b>${esc(usd(v))}</b> <span class="pct">${pct(v)}</span></span></summary>${det(c)}</details>`).join(''):'<p class="empty">Aún no hay gastos variables este mes.</p>'}</section>`})()}`;
 }
 
-let movTipo='todos', movGrp='fecha', openCats=new Set();
+let movTipo='todos', movGrp='fecha', openCats=new Set(), openICats=new Set();
 const TIPOS=[['todos','Todos'],['gasto','Gastos'],['ingreso','Ingresos'],['cambio','Cambios'],['transfer','Transferencias'],['aporte','Aportes a hitos'],['comision','Comisiones']];
 const tipoDe=m=>esCom(m)?'comision':m.tipo==='cambio'&&m.mon===m.monDest?'transfer':m.tipo;
 function vMovs(){
@@ -1083,10 +1099,10 @@ function confirmar(b,txt){if(b.dataset.armed==='1')return true;b.dataset.armed='
 const cua={open:false,cuenta:'',txt:'',found:null,msg:''};
 function vCuadre(sal){
   if(!cua.cuenta||!sal.some(c=>c.n===cua.cuenta))cua.cuenta=(sal.find(c=>c.mon==='VES'&&meName&&c.n.includes(meName))||sal.find(c=>c.mon==='VES')||sal[0]||{}).n||'';
-  return `<details id="cuaBox" style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"${cua.open?' open':''}><summary style="cursor:pointer"><b>Cuadrar con el banco</b> <span class="sub">· detecta comisiones</span></summary>
-    <p class="sub" style="margin:8px 0">Abre la app del banco, copia el saldo actual y escríbelo aquí. Si no coincide, la diferencia casi siempre es una comisión o un cargo que el banco cobró solo.</p>
+  return `<details id="cuaBox" style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"${cua.open?' open':''}><summary style="cursor:pointer"><b>Cuadrar con el saldo real</b> <span class="sub">· detecta comisiones</span></summary>
+    <p class="sub" style="margin:8px 0">Elige la cuenta (banco o Binance), abre esa app, copia el saldo actual y escríbelo aquí. Si no coincide, la diferencia casi siempre es una comisión o un cargo que el banco cobró solo.</p>
     <div><label for="cuA">Cuenta</label><select id="cuA">${sal.map(c=>`<option value="${esc(c.n)}"${c.n===cua.cuenta?' selected':''}>${esc(c.n)}</option>`).join('')}</select></div>
-    <div style="margin-top:8px"><label for="cuS">Saldo actual que muestra el banco</label><input id="cuS" inputmode="decimal" placeholder="Ej. 296.369,26" value="${esc(cua.txt)}"></div>
+    <div style="margin-top:8px"><label for="cuS">Saldo real que muestra el banco o Binance</label><input id="cuS" inputmode="decimal" placeholder="Ej. 296.369,26" value="${esc(cua.txt)}"></div>
     <div id="cuR" style="margin-top:8px"></div>
     <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:8px"><label for="cuImg">O sube la captura de “Últimos movimientos” del banco</label>
       <input type="file" id="cuImg" accept="image/*"><p class="sub" id="cuMsg" style="margin:6px 0 0">${esc(cua.msg||'Busca las líneas de comisión (COMIS, mantenimiento, IGTF…) que todavía no estén en la app.')}</p><div id="cuL"></div></div>
@@ -1097,12 +1113,12 @@ function cuaUpdate(){
   const c=saldos().find(x=>x.n===cua.cuenta), v=num(cua.txt);
   if(!c||!cua.txt.trim()||!(v>=0)){box.innerHTML='';}
   else{
-    const d=Math.round((v-c.saldo)*100)/100, f=x=>fmtMon(x,c.mon);
+    const d=Math.round((v-c.saldo)*100)/100, f=x=>fmtMon(x,c.mon), lug=/binance/i.test(c.n)?'Binance':c.mon==='USD'?'el efectivo':'el banco';
     box.innerHTML=Math.abs(d)<0.01?`<p class="ok-t" style="margin:0 0 8px">Cuadra exacto con la app.</p><button class="btn solid" id="cuOk" style="width:100%">Marcar como cuadrada hoy</button>`
-    :d<0?`<p style="margin:0 0 8px">En el banco hay <b class="num over-t">${esc(f(-d))}</b> menos que en la app (app: ${esc(f(c.saldo))}).</p>
+    :d<0?`<p style="margin:0 0 8px">En ${lug} hay <b class="num over-t">${esc(f(-d))}</b> menos que en la app (app: ${esc(f(c.saldo))}).</p>
       <p class="sub" style="margin:0 0 8px">Si ya registraste todos tus pagos de hoy, esa diferencia es una comisión o un cargo automático.</p>
       <div class="actions"><button class="btn solid" id="cuCom">Registrar ${esc(f(-d))} como comisión</button><button class="btn" id="cuGas">Me faltó un gasto</button></div>`
-    :`<p style="margin:0 0 8px">En el banco hay <b class="num ok-t">${esc(f(d))}</b> más que en la app (app: ${esc(f(c.saldo))}).</p>
+    :`<p style="margin:0 0 8px">En ${lug} hay <b class="num ok-t">${esc(f(d))}</b> más que en la app (app: ${esc(f(c.saldo))}).</p>
       <p class="sub" style="margin:0 0 8px">Puede ser un ingreso o reintegro sin registrar, o un gasto anotado dos veces. Revisa Movimientos antes de ajustar.</p>
       <div class="actions"><button class="btn" id="cuIng">Me faltó un ingreso</button><button class="btn" id="cuAju">Ajustar ${esc(f(d))}</button></div>`;
   }
@@ -1213,7 +1229,7 @@ $('#view').addEventListener('click',e=>{
   const ve=e.target.closest('[data-ver]'); if(ve){openHito=openHito===ve.dataset.ver?null:ve.dataset.ver;render()}
 });
 $('#view').addEventListener('input',e=>{if(e.target.id==='q')render();if(e.target.id==='mg'){movGrp=e.target.value;render()}if(e.target.id==='cuS'){cua.txt=e.target.value;cuaUpdate()}});
-$('#view').addEventListener('toggle',e=>{if(e.target.classList?.contains('progd'))progOpen=e.target.open;if(e.target.id==='cuaBox')cua.open=e.target.open;const c=e.target.dataset?.catd;if(c){e.target.open?openCats.add(c):openCats.delete(c)}},true);
+$('#view').addEventListener('toggle',e=>{if(e.target.classList?.contains('progd'))progOpen=e.target.open;if(e.target.id==='cuaBox')cua.open=e.target.open;const c=e.target.dataset?.catd;if(c){e.target.open?openCats.add(c):openCats.delete(c)}const ic=e.target.dataset?.icat;if(ic){e.target.open?openICats.add(ic):openICats.delete(ic)}},true);
 $('#view').addEventListener('change',e=>{const ds=e.target.dataset||{};
   if(ds.pf||ds.pc){const v=ds.pf||ds.pc,raw=v==='dia'?parseInt(e.target.value):num(e.target.value);if(!(raw>0)||(v==='dia'&&raw>31)){e.target.value='';return}
     const val=v==='dia'?raw:Math.round(raw*100)/100,key=ds.pf?'fijos':'cobros';setCfg({...cfg,[key]:(cfg[key]||[]).map(x=>x.id===ds.pid?{...x,[v]:val}:x)});return}
