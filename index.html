@@ -378,7 +378,7 @@ body.bday .card h2{color:#ffb3d1}
 .mini.go:active{transform:scale(.98)}.mini.go:focus-visible,.go-h:focus-visible{outline:2px solid #19c3b3;outline-offset:2px}
 .mini.go .bar{margin:2px 0}.chev{color:#7ee8da;font-weight:700;margin-left:2px}
 .go-h{all:unset;cursor:pointer;display:block;width:100%}
-.p-al{color:#9cc8ff}.p-mo{color:#ffb0cf}
+.p-al,.p-mo{color:inherit}
 .row.acc-p-al{box-shadow:inset 3px 0 0 rgba(110,170,255,.65);padding-left:12px!important;background:linear-gradient(90deg,rgba(110,170,255,.07),transparent 60%)}
 .row.acc-p-mo{box-shadow:inset 3px 0 0 rgba(255,130,185,.65);padding-left:12px!important;background:linear-gradient(90deg,rgba(255,130,185,.07),transparent 60%)}
 .stack{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:4px 0 10px;background:rgba(255,255,255,.06)}.stack i{display:block;height:100%}
@@ -387,6 +387,15 @@ body.bday .card h2{color:#ffb3d1}
 .icat>summary .l{flex:1;min-width:0}.icat .dot{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
 .icat .pct{display:inline-block;min-width:40px;text-align:right;color:var(--ink-2,#9fb3c8);font-size:13px}
 .icat[open]>summary{color:#7ee8da}.icat-b{padding:0 0 10px 20px;border-left:2px solid rgba(25,195,179,.3);margin:0 0 8px 4px}
+.acols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:4px}
+.acol{display:flex;flex-direction:column;gap:6px;min-width:0}
+.acol-h{font-weight:700;font-size:15px;padding:0 2px 2px;border-bottom:1px solid var(--line);margin-bottom:2px}
+.acc{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--line);min-width:0;-webkit-tap-highlight-color:transparent}
+.acc:active{transform:scale(.98)}.acc:focus-visible{outline:2px solid #19c3b3;outline-offset:2px}
+.acc-t{font-size:12.5px;color:var(--ink-2,#9fb3c8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc-v{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.acc-s{font-size:11.5px;color:var(--ink-2,#9fb3c8)}
+.acol-t{display:flex;justify-content:space-between;align-items:baseline;padding:4px 2px 0;font-size:13px;color:var(--ink-2,#9fb3c8)}.acol-t b{color:var(--ink,#e8f1f8);font-size:14px}
+.acom{margin-top:12px}.acom-l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:4px}
 </style>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -571,7 +580,7 @@ function vInicio(){
   const usdCash=sal.filter(c=>c.mon==='USD').reduce((a,c)=>a+c.saldo,0), usdtTot=sal.filter(c=>c.mon==='USDT').reduce((a,c)=>a+c.saldo,0), vesTot=sal.filter(c=>c.mon==='VES').reduce((a,c)=>a+c.saldo,0);
   const alcanza=rate?(totUsd+porCobrar)>=Math.max(0,quedan):true;
   return `
-  <section class="card"><h2>Cuentas</h2>${salRows}
+  <section class="card"><h2>Cuentas</h2>${vCuentas(sal,rate)}
     ${vCuadre(sal)}
     <details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Agregar cuenta</summary>
       <div style="margin-top:8px"><label for="nC">Nombre</label><input id="nC" placeholder="Ej. Binance USDT"></div>
@@ -1097,6 +1106,21 @@ function setCfg(n){cfg=n;write(DB.doc('hogar/config').set(n));render()}
 function confirmar(b,txt){if(b.dataset.armed==='1')return true;b.dataset.armed='1';const o=b.textContent;b.textContent=txt;setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent=o}},3000);return false}
 /* ---------- cuadre con el banco y comisiones ---------- */
 const cua={open:false,cuenta:'',txt:'',found:null,msg:''};
+function vCuentas(sal,rate){
+  const per=(cfg.personas||[]), orden=['Morelys','Álvaro'].filter(p=>per.includes(p)).concat(per.filter(p=>!['Morelys','Álvaro'].includes(p)));
+  const dueño=c=>orden.find(p=>c.n.includes(p))||'';
+  const tipoLbl=c=>{let t=c.n;orden.forEach(p=>t=t.replace(p,''));t=t.replace(/\s{2,}/g,' ').trim();const m=c.mon==='VES'?'Bs':c.mon==='USD'?'USD':'USDT';
+    return (new RegExp('\\b'+(m==='USD'?'(USD|\\$)':m)+'\\b','i').test(t)||(m==='USD'&&t.includes('$')))?t:(t?t+' · '+m:m)};
+  const enUsd=c=>c.mon==='VES'?(rate?c.saldo/rate:0):c.saldo;
+  const est=c=>{if(c.mon==='USD')return '';const q=(cfg?.cuadres||{})[c.n],d=q?Math.round((Date.parse(today())-Date.parse(q.fecha))/864e5):null,ok=q&&Math.abs((q.saldo??NaN)-c.saldo)<0.01;
+    return q?(ok?'Cuadrada '+ddmm(q.fecha):d>=7?'Sin cuadrar hace '+d+' días':'Cuadrada '+ddmm(q.fecha)+', con movimientos después'):'Nunca cuadrada'};
+  const item=c=>`<button class="acc" data-acc="${esc(c.n)}" aria-label="${esc(c.n)}: ${esc(fmtMon(c.saldo,c.mon))}. Toca para cuadrar"><span class="acc-t">${esc(tipoLbl(c))}</span><b class="num acc-v">${esc(fmtMon(c.saldo,c.mon))}</b>${c.mon==='VES'&&rate?`<span class="acc-s">≈ ${esc(usd(enUsd(c)))}</span>`:''}${est(c)?`<span class="acc-s">${esc(est(c))}</span>`:''}</button>`;
+  const cols=orden.map(p=>{const l=sal.filter(c=>dueño(c)===p);if(!l.length)return '';const t=l.reduce((a,c)=>a+enUsd(c),0);
+    return `<div class="acol"><div class="acol-h">${esc(p)}</div>${l.map(item).join('')}<div class="acol-t"><span>Total</span><b class="num">≈ ${esc(usd(t))}</b></div></div>`}).filter(Boolean);
+  const com=sal.filter(c=>!dueño(c));
+  return `<div class="acols">${cols.join('')}</div>${com.length?`<div class="acom"><div class="acol-h">De los dos</div><div class="acom-l">${com.map(item).join('')}</div></div>`:''}
+    ${rate?'':'<p class="sub" style="margin:6px 0 0">Los totales en dólares usan la tasa BCV; aún no hay tasa de hoy.</p>'}`;
+}
 function vCuadre(sal){
   if(!cua.cuenta||!sal.some(c=>c.n===cua.cuenta))cua.cuenta=(sal.find(c=>c.mon==='VES'&&meName&&c.n.includes(meName))||sal.find(c=>c.mon==='VES')||sal[0]||{}).n||'';
   return `<details id="cuaBox" style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"${cua.open?' open':''}><summary style="cursor:pointer"><b>Cuadrar con el saldo real</b> <span class="sub">· detecta comisiones</span></summary>
@@ -1204,6 +1228,7 @@ $('#view').addEventListener('click',e=>{
       write(db.collection('movimientos').doc().set(comDoc(c,x.monto,x.fecha,{n:'Comisión: '+x.desc,ref:x.ref||'',origen:'captura-banco',nota:'Leída de la captura de movimientos'})));x.ya=true});
     cua.msg='Listo. Ahora escribe el saldo del banco arriba para confirmar que la cuenta cuadra.';cuaUpdate();return}
   const mt=e.target.closest('[data-mt]'); if(mt){movTipo=mt.dataset.mt;movGrp='fecha';render();return}
+  const ac=e.target.closest('[data-acc]'); if(ac){cua.open=true;cua.cuenta=ac.dataset.acc;cua.found=null;cua.msg='';cua.txt='';render();const b=$('#cuaBox');if(b){b.scrollIntoView({block:'center'});setTimeout(()=>$('#cuS')?.focus(),250)}return}
   const go=e.target.closest('[data-go]'); if(go){const g=go.dataset.go;
     if(g==='ingresos'){tab='movs';movTipo='ingreso';movGrp='fecha'}else if(g==='gastos'){tab='reportes'}else{tab='hitos'}
     render();window.scrollTo(0,0);if(g==='fondo'){const el=document.querySelector('[data-aportar="fondo"]');el&&el.closest('.card')?.scrollIntoView({block:'start'})}return}
