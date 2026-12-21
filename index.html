@@ -395,6 +395,15 @@ body.bday .card h2{color:#ffb3d1}
 .acc-v{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.acc-s{font-size:11.5px;color:var(--ink-2,#9fb3c8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .atot{padding:8px 10px;border-radius:12px;background:rgba(25,195,179,.08);border:1px solid rgba(25,195,179,.25);text-align:left}.atot b{font-size:16px}
 .aall{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(25,195,179,.14);border:1px solid rgba(25,195,179,.35)}.aall b{font-size:18px}
+body.t-algodon #bday{background:radial-gradient(120% 90% at 50% 20%,#3a2a2c 0,#1f1517 55%,#0e090a 100%)}
+body.t-algodon #bday h1{color:#f6e7c8;text-shadow:0 0 26px rgba(232,201,143,.5)}
+body.t-algodon .bd-n{color:#ffd9e2;text-shadow:0 0 22px rgba(255,200,215,.45);font-style:italic}
+body.t-algodon .bd-s{color:#efe3d3}
+body.t-algodon #bdayOk{background:linear-gradient(135deg,#f6e7c8,#e8c98f)!important;color:#2b1d10!important}
+html.t-algodon.bdayhtml{background:radial-gradient(120% 80% at 50% 0,#2e2223 0,#181012 60%,#0b0708 100%)}
+body.t-algodon.bday .card h2{color:#f3e3c3}
+.cday.esp{background:rgba(232,201,143,.12);border-color:rgba(232,201,143,.45)}.cday.esp.sel{background:#19c3b3}
+.esprow b{color:#f3e3c3}
 </style>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -732,7 +741,7 @@ function vHitos(){
 
 function render(){
   try{checkBday()}catch(e){}
-  try{if(movsListos){enlazarFijos();dividirEfectivo();repartoEfectivo()}}catch(e){}
+  try{if(movsListos){enlazarFijos();dividirEfectivo();repartoEfectivo()}sembrarFechas()}catch(e){}
   $('#mLbl').textContent=mesLbl(mes);
   document.querySelectorAll('.nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
   try{const nb=cfg?pendientesInicio().length:0,cb=document.querySelector('.nav [data-tab=cal]');cb.innerHTML='Calendario'+(nb?`<span class="nbadge">${nb>9?'9+':nb}</span>`:'');cb.setAttribute('aria-label',nb?`Calendario, ${nb} pendiente${nb>1?'s':''} por revisar`:'Calendario')}catch(e){}
@@ -987,30 +996,48 @@ async function leerSoporte(file){
 
 
 /* ---------- cumpleaños de Morelys: solo el 10 de diciembre ---------- */
-const BDAY='12-10';let bdOn=false,bdShown=false;
-function fiesta(cv,dense){const c=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1);let W,H,ps=[],bl=[],run=true;
+const FECHAS_BASE=[{id:'cumple-morelys',tipo:'cumple',dm:'12-10',anio:null,nombre:'Morelys',mensaje:'Con amor, Álvaro',para:'ambos'},
+  {id:'boda',tipo:'aniversario',dm:'12-21',anio:2024,nombre:'Álvaro y Morelys',mensaje:'Te amo',para:'ambos'}];
+const BODAS={1:'papel',2:'algodón',3:'cuero',4:'lino',5:'madera',6:'hierro',7:'lana',8:'bronce',9:'cerámica',10:'aluminio',11:'acero',12:'seda',13:'encaje',14:'marfil',15:'cristal',20:'porcelana',25:'plata',30:'perlas',35:'coral',40:'rubí',45:'zafiro',50:'oro',55:'esmeralda',60:'diamante'};
+const fechasEsp=()=>(cfg?.fechas&&cfg.fechas.length?cfg.fechas:FECHAS_BASE);
+function celebDe(f,anioHoy){const n=f.anio?anioHoy-f.anio:null;
+  if(f.tipo==='aniversario'){const mat=n&&BODAS[n];return {tema:'algodon',icono:'\u{1F90D}',titulo:mat?'¡Felices bodas de '+mat+'!':'¡Feliz aniversario!',nombre:f.mensaje||'Te amo',sub:(n?n+(n===1?' año':' años')+' de casados · ':'')+(f.nombre||'')}}
+  if(f.tipo==='cumple')return {tema:'cumple',icono:'\u{1F382}',titulo:'¡Feliz cumpleaños!',nombre:f.nombre||'',sub:[n?n+' años':'',f.mensaje||''].filter(Boolean).join(' · ')};
+  return {tema:'algodon',icono:'\u{2728}',titulo:f.nombre||'¡Día especial!',nombre:f.mensaje||'',sub:''}}
+function celebHoy(){const h=today(),f=fechasEsp().find(x=>x.dm===h.slice(5)&&(!x.anio||+h.slice(0,4)>=x.anio)&&(x.para==='ambos'||x.para===meName));return f?celebDe(f,+h.slice(0,4)):null}
+let bdOn=false,bdShown=false,bdTema='';
+function fiesta(cv,dense,tema){const c=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1);let W,H,ps=[],bl=[],run=true;
   const fit=()=>{W=cv.clientWidth||innerWidth;H=cv.clientHeight||innerHeight;cv.width=W*dpr;cv.height=H*dpr;c.setTransform(dpr,0,0,dpr,0,0)};fit();addEventListener('resize',fit);
-  const col=['#ff5fa2','#ffd36e','#7ee8da','#b18cff','#ff8a3d','#ffffff'];
+  const alg=tema==='algodon', col=alg?['#ffffff','#fff6e6','#f3e3c3','#e8c98f','#ffd9e2','#ffffff']:['#ff5fa2','#ffd36e','#7ee8da','#b18cff','#ff8a3d','#ffffff'];
   const nC=dense?140:60,nB=dense?9:6;
   for(let i=0;i<nC;i++)ps.push({x:Math.random()*W,y:Math.random()*H,vy:.6+Math.random()*1.6,vx:-.4+Math.random()*.8,r:Math.random()*6.28,vr:-.1+Math.random()*.2,w:5+Math.random()*6,h:3+Math.random()*4,c:col[i%col.length]});
   for(let i=0;i<nB;i++)bl.push({x:Math.random()*W,y:H*.3+Math.random()*H,v:.35+Math.random()*.6,s:18+Math.random()*16,c:col[i%5],ph:Math.random()*6});
   const red=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function frame(t){if(!run)return;c.clearRect(0,0,W,H);
     bl.forEach(b=>{if(!red){b.y-=b.v;if(b.y<-b.s*3){b.y=H+b.s*2;b.x=Math.random()*W}}const x=b.x+Math.sin(t/900+b.ph)*10;
+      if(alg){c.globalAlpha=dense?.85:.45;
+        if(b.ph>3){const r=b.s*.55;c.fillStyle=b.c==='#ffffff'?'#ffd9e2':b.c;c.beginPath();c.moveTo(x,b.y+r*.9);c.bezierCurveTo(x-r*1.6,b.y-r*.2,x-r*.7,b.y-r*1.4,x,b.y-r*.5);c.bezierCurveTo(x+r*.7,b.y-r*1.4,x+r*1.6,b.y-r*.2,x,b.y+r*.9);c.fill()}
+        else{c.fillStyle='#ffffff';[[0,0,.5],[-.45,.15,.38],[.45,.15,.38],[-.2,-.35,.36],[.22,-.33,.34]].forEach(([dx,dy,rr])=>{c.beginPath();c.arc(x+dx*b.s,b.y+dy*b.s,rr*b.s,0,6.28);c.fill()});
+          c.strokeStyle='rgba(200,170,120,.6)';c.lineWidth=1.5;c.beginPath();c.moveTo(x,b.y+b.s*.5);c.lineTo(x,b.y+b.s*1.4);c.stroke()}
+        c.globalAlpha=1;return}
       c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=1;c.beginPath();c.moveTo(x,b.y+b.s);c.quadraticCurveTo(x+6,b.y+b.s*1.8,x,b.y+b.s*2.6);c.stroke();
       c.globalAlpha=dense?.9:.55;c.fillStyle=b.c;c.beginPath();c.ellipse(x,b.y,b.s*.8,b.s,0,0,6.28);c.fill();
       c.fillStyle='rgba(255,255,255,.45)';c.beginPath();c.ellipse(x-b.s*.3,b.y-b.s*.35,b.s*.16,b.s*.28,-.4,0,6.28);c.fill();c.globalAlpha=1});
     ps.forEach(p=>{if(!red){p.y+=p.vy;p.x+=p.vx+Math.sin(t/600+p.r)*.3;p.r+=p.vr;if(p.y>H+10){p.y=-10;p.x=Math.random()*W}}
-      c.save();c.translate(p.x,p.y);c.rotate(p.r);c.globalAlpha=dense?.95:.5;c.fillStyle=p.c;c.fillRect(-p.w/2,-p.h/2,p.w,p.h);c.restore()});
+      c.save();c.translate(p.x,p.y);c.rotate(p.r);c.globalAlpha=dense?.95:.5;c.fillStyle=p.c;if(alg){c.beginPath();c.ellipse(0,0,p.w*.45,p.h*.6,0,0,6.28);c.fill()}else c.fillRect(-p.w/2,-p.h/2,p.w,p.h);c.restore()});
     c.globalAlpha=1;if(!red)requestAnimationFrame(frame)}
   requestAnimationFrame(frame);return()=>{run=false}}
 let bdStopBg=null,bdStopFx=null;
-function checkBday(){const on=today().slice(5)===BDAY&&(meName==='Morelys'||meName==='Álvaro');
-  if(on===bdOn)return;bdOn=on;document.body.classList.toggle('bday',on);document.documentElement.classList.toggle('bdayhtml',on);
-  if(on){bdStopBg=fiesta($('#bdbg'),false);let seen=false;try{seen=sessionStorage.getItem('bd'+today())==='1'}catch(e){}
-    if(!bdShown&&!seen){bdShown=true;$('#bday').hidden=false;bdStopFx=fiesta($('#bdayfx'),true);setTimeout(()=>$('#bdayOk').focus(),300)}}
-  else{bdStopBg&&bdStopBg();bdStopFx&&bdStopFx();$('#bday').hidden=true}}
-$('#bdayOk').onclick=()=>{$('#bday').hidden=true;bdStopFx&&bdStopFx();try{sessionStorage.setItem('bd'+today(),'1')}catch(e){}};
+function checkBday(){const cel=celebHoy(),on=!!cel&&(cfg?.personas||[]).includes(meName);
+  if(on===bdOn&&(!on||bdTema===cel.tema))return;
+  if(bdOn){bdStopBg&&bdStopBg();bdStopFx&&bdStopFx();document.body.classList.remove('t-'+bdTema)}
+  bdOn=on;bdTema=on?cel.tema:'';document.body.classList.toggle('bday',on);document.documentElement.classList.toggle('bdayhtml',on);
+  document.documentElement.classList.toggle('t-algodon',on&&cel.tema==='algodon');document.body.classList.toggle('t-algodon',on&&cel.tema==='algodon');
+  if(on){$('#bday .bd-k').textContent=cel.icono;$('#bdayT').textContent=cel.titulo;$('#bday .bd-n').textContent=cel.nombre;$('#bday .bd-s').textContent=cel.sub;
+    bdStopBg=fiesta($('#bdbg'),false,cel.tema);let seen=false;try{seen=sessionStorage.getItem('bd'+today())==='1'}catch(e){}
+    if(!bdShown&&!seen){bdShown=true;$('#bday').hidden=false;bdStopFx=fiesta($('#bdayfx'),true,cel.tema);setTimeout(()=>$('#bdayOk').focus(),300)}}
+  else{$('#bday').hidden=true}}
+$('#bdayOk').onclick=()=>{$('#bday').hidden=true;bdStopFx&&bdStopFx();bdStopFx=null;try{sessionStorage.setItem('bd'+today(),'1')}catch(e){}};
 setInterval(()=>{try{checkBday()}catch(e){}},60000);
 /* ---------- calendario: pagos e ingresos programados ---------- */
 const lastDay=m=>new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();
@@ -1054,8 +1081,9 @@ function vCal(){
   let cells='';for(let i=0;i<off;i++)cells+='<div></div>';
   for(let d=1;d<=n;d++){const f=mes+'-'+pad(d), de=ev.filter(e=>e.f===f), hm=movs.some(m=>!m.previo&&m.fecha===f);
     const dots=de.slice(0,4).map(e=>`<i class="cdot ${e.estado==='hecho'?'ok':e.signo>0?'in':e.estado==='vencido'?'late':'due'}"></i>`).join('')+(hm&&!de.length?'<i class="cdot mv"></i>':'');
-    cells+=`<button type="button" class="cday${f===hoy?' today':''}${f===calSel?' sel':''}${de.some(e=>e.estado==='vencido'&&e.signo<0)?' late':''}" data-cday="${f}" aria-label="${d}${de.length?', '+de.length+' programados':''}">${d}<span class="cdots">${dots}</span></button>`}
-  const dEv=ev.filter(e=>e.f===calSel), dMv=movs.filter(m=>!m.previo&&m.fecha===calSel).sort((a,b)=>(b.ts||0)-(a.ts||0));
+    const fe=fechasEsp().filter(x=>x.dm===f.slice(5)&&(!x.anio||+f.slice(0,4)>=x.anio));
+    cells+=`<button type="button" class="cday${fe.length?' esp':''}${f===hoy?' today':''}${f===calSel?' sel':''}${de.some(e=>e.estado==='vencido'&&e.signo<0)?' late':''}" data-cday="${f}" aria-label="${d}${de.length?', '+de.length+' programados':''}">${d}<span class="cdots">${dots}</span></button>`}
+  const dEsp=fechasEsp().filter(x=>x.dm===calSel.slice(5)&&(!x.anio||+calSel.slice(0,4)>=x.anio)).map(x=>celebDe(x,+calSel.slice(0,4))), dEv=ev.filter(e=>e.f===calSel), dMv=movs.filter(m=>!m.previo&&m.fecha===calSel).sort((a,b)=>(b.ts||0)-(a.ts||0));
   const prox=[...eventos(hoy.slice(0,7)),...eventos(shift(hoy.slice(0,7),1))].filter(e=>!e.hecho&&diasHasta(e.f)>=0&&diasHasta(e.f)<=15);
   const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
   const selLbl=DIAS[new Date(calSel+'T12:00').getDay()].replace(/^./,c=>c.toUpperCase())+' '+ddmm(calSel);
@@ -1065,9 +1093,10 @@ function vCal(){
     <div class="clegend sub"><span><i class="cdot due"></i>por pagar</span><span><i class="cdot late"></i>vencido</span><span><i class="cdot ok"></i>hecho</span><span><i class="cdot in"></i>ingreso</span><span><i class="cdot mv"></i>movimientos</span></div>
   </section>
   <section class="card"><h2>${esc(selLbl)}</h2>
+    ${dEsp.map(c=>`<div class="row esprow"><span class="l"><span aria-hidden="true">${c.icono}</span> <b>${esc(c.titulo)}</b><br><span class="sub">${esc([c.nombre,c.sub].filter(Boolean).join(' · '))}</span></span></div>`).join('')}
     ${dEv.map(e=>evRow(e,false)).join('')}
     ${dMv.length?`<p class="sub" style="margin:10px 0 2px">Movimientos de este día</p>${dMv.map(movRow).join('')}`:''}
-    ${!dEv.length&&!dMv.length?'<p class="empty">Nada programado ni registrado este día.</p>':''}
+    ${!dEsp.length&&!dEv.length&&!dMv.length?'<p class="empty">Nada programado ni registrado este día.</p>':''}
   </section>
   ${vProgramados()}`;
 }
@@ -1078,12 +1107,21 @@ function vProgramados(){
   const cbRows=cb.map(c=>`<div class="prow"><span class="l">${esc(c.n)}<br><span class="sub">${esc(c.quien||'')} · ${esc(c.mon==='USD'?'dólares':'bolívares')}</span></span><label class="sub">$<input data-pc="usd" data-pid="${esc(c.id)}" inputmode="decimal" value="${c.usd?esc(nf.format(c.usd)):''}" aria-label="Monto de ${esc(c.n)}"></label><label class="sub">día<input data-pc="dia" data-pid="${esc(c.id)}" inputmode="numeric" value="${esc(c.dia||'')}" aria-label="Día de ${esc(c.n)}"></label><button class="btn ghost" data-pcx="${esc(c.id)}" aria-label="Quitar ${esc(c.n)}">Quitar</button></div>`).join('');
   const plRows=pl.map(p=>{const pag=(p.cuotas||[]).filter((q,i)=>movs.some(x=>x.plan===p.id&&x.cuota===i)).length, tot=(p.cuotas||[]).length, falta=(p.cuotas||[]).filter((q,i)=>!movs.some(x=>x.plan===p.id&&x.cuota===i)).reduce((a,q)=>a+(q.usd||0),0), sig=(p.cuotas||[]).find((q,i)=>!movs.some(x=>x.plan===p.id&&x.cuota===i));
     return `<div class="row"><span class="l">${esc(p.n)} <span class="pill">${esc(p.tipo||'Cuotas')}</span><br><span class="sub">${pag} de ${tot} cuotas pagadas${sig?' · próxima '+esc(ddmm(sig.f)):' · terminado'}</span></span><span class="num" style="text-align:right">${falta?'faltan '+esc(usd(falta)):'<span class="ok-t">listo</span>'}<br><button class="btn ghost" data-plx="${esc(p.id)}">Quitar</button></span></div>`}).join('');
-  return `<section class="card"><details class="progd"${progOpen?' open':''}><summary><h2 style="margin:0;display:inline">Programados</h2> <span class="sub">${fj.length} fijos · ${cb.length} ingresos · ${pl.length} cuotas</span></summary>
+  return `<section class="card"><details class="progd"${progOpen?' open':''}><summary><h2 style="margin:0;display:inline">Programados</h2> <span class="sub">${fj.length} fijos · ${cb.length} ingresos · ${pl.length} cuotas · ${fechasEsp().length} fechas</span></summary>
     <p class="sub" style="margin:8px 0 8px">Lo que se repite o tiene fecha. Lo nuevo se crea al registrar un gasto (Tipo de pago → nuevo pago fijo o compra a cuotas) o aquí abajo. Los montos van en dólares.</p>
     <h3 class="ph3">Pagos fijos mensuales</h3>${fjRows||'<p class="sub">Ninguno.</p>'}
     <details class="padd"><summary>+ Agregar pago fijo</summary><div class="pform"><input id="nfN" placeholder="Nombre, ej. Gimnasio" aria-label="Nombre del pago fijo"><input id="nfU" inputmode="decimal" placeholder="Monto en $" aria-label="Monto en dólares"><input id="nfD" inputmode="numeric" placeholder="Día del mes" aria-label="Día del mes"><select id="nfC" aria-label="Categoría">${catOpts}</select><button class="btn solid" id="nfOk">Agregar</button><span class="sub" id="nfE"></span></div></details>
     <h3 class="ph3">Ingresos fijos</h3>${cbRows||'<p class="sub">Ninguno.</p>'}
     <details class="padd"><summary>+ Agregar ingreso fijo</summary><div class="pform"><input id="niN" placeholder="Nombre, ej. Quincena Álvaro" aria-label="Nombre del ingreso"><select id="niQ" aria-label="Quién">${(cfg.personas||[]).map(p=>`<option>${esc(p)}</option>`).join('')}</select><select id="niM" aria-label="Moneda"><option value="VES">Bolívares</option><option value="USD">Dólares</option></select><input id="niU" inputmode="decimal" placeholder="Monto en $" aria-label="Monto en dólares"><input id="niD" inputmode="numeric" placeholder="Día del mes" aria-label="Día del mes"><button class="btn solid" id="niOk">Agregar</button><span class="sub" id="niE"></span></div></details>
+    <h3 class="ph3">Fechas especiales</h3>${fechasEsp().map(f=>`<div class="row"><span class="l">${f.tipo==='cumple'?'Cumpleaños de '+esc(f.nombre):f.tipo==='aniversario'?'Aniversario de bodas':esc(f.nombre)}<br><span class="sub">${esc(f.dm.slice(3)+'/'+f.dm.slice(0,2))}${f.anio?'/'+f.anio:''} · ${f.para==='ambos'?'para los dos':'para '+esc(f.para)}${f.mensaje?' · “'+esc(f.mensaje)+'”':''}</span></span><button class="btn ghost" data-fex="${esc(f.id)}">Quitar</button></div>`).join('')}
+    <details class="padd"><summary>+ Agregar fecha especial</summary><div class="pform">
+      <select id="feT" aria-label="Tipo"><option value="cumple">Cumpleaños</option><option value="aniversario">Aniversario de bodas</option><option value="otra">Otra fecha</option></select>
+      <input id="feN" placeholder="De quién o qué se celebra, ej. Mamá" aria-label="Nombre">
+      <label class="sub" for="feF" style="margin:0">Fecha (el año es opcional, sirve para contar los años)</label><input id="feF" type="date">
+      <label class="sub" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="feA" style="width:auto"> No sé el año</label>
+      <input id="feM" placeholder="Mensaje, ej. Te queremos mucho" aria-label="Mensaje">
+      <select id="feP" aria-label="Para quién"><option value="ambos">Para los dos</option>${(cfg.personas||[]).map(p=>`<option>${esc(p)}</option>`).join('')}</select>
+      <button class="btn solid" id="feOk">Agregar</button><span class="sub" id="feE"></span></div></details>
     <h3 class="ph3">Cuotas y préstamos</h3>${plRows||'<p class="sub">Ninguno. Se crean al registrar una compra a cuotas, como Cashea.</p>'}
   </details></section>`;
 }
@@ -1127,6 +1165,7 @@ function repartoEfectivo(){
   const cuentas=(cfg.cuentas||[]).map(c=>c.n===cA.n?{...c,inicial:Math.round(((c.inicial||0)+tA-sA)*100)/100}:c.n===cM.n?{...c,inicial:Math.round(((c.inicial||0)+tM-sM)*100)/100}:c);
   DB.doc('hogar/config').set({...cfg,cuentas,efectivoReparto:1,efectivoRepartoInfo:{fecha:today(),total:tot,alvaro:tA,morelys:tM}}).catch(()=>{repartiendo=false});
 }
+function sembrarFechas(){if(!cfg||!db||cfg.fechas||!(cfg.catVersion>=4)||sembrarFechas.hecho)return;sembrarFechas.hecho=true;DB.doc('hogar/config').set({...cfg,fechas:FECHAS_BASE}).catch(()=>{sembrarFechas.hecho=false})}
 function setCfg(n){cfg=n;write(DB.doc('hogar/config').set(n));render()}
 function confirmar(b,txt){if(b.dataset.armed==='1')return true;b.dataset.armed='1';const o=b.textContent;b.textContent=txt;setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent=o}},3000);return false}
 /* ---------- cuadre con el banco y comisiones ---------- */
@@ -1267,6 +1306,11 @@ $('#view').addEventListener('click',e=>{
   if(e.target.dataset?.pfx){if(confirmar(e.target,'¿Quitar?'))setCfg({...cfg,fijos:(cfg.fijos||[]).map(f=>f.id===e.target.dataset.pfx?{...f,activo:false}:f)});return}
   if(e.target.dataset?.pcx){if(confirmar(e.target,'¿Quitar?'))setCfg({...cfg,cobros:(cfg.cobros||[]).map(c=>c.id===e.target.dataset.pcx?{...c,activo:false}:c)});return}
   if(e.target.dataset?.plx){if(confirmar(e.target,'¿Quitar plan?'))setCfg({...cfg,planes:(cfg.planes||[]).filter(p=>p.id!==e.target.dataset.plx)});return}
+  if(e.target.dataset?.fex){if(confirmar(e.target,'¿Quitar?'))setCfg({...cfg,fechas:fechasEsp().filter(f=>f.id!==e.target.dataset.fex)});return}
+  if(e.target.id==='feOk'){const t=$('#feT').value,n=$('#feN').value.trim(),f=$('#feF').value,sinA=$('#feA').checked;
+    if(!f||(t!=='aniversario'&&!n)){$('#feE').textContent='Indica '+(t==='aniversario'?'la fecha.':'el nombre y la fecha.');return}
+    const nueva={id:'fe'+Date.now().toString(36),tipo:t,dm:f.slice(5),anio:sinA?null:+f.slice(0,4),nombre:n||(t==='aniversario'?(cfg.personas||[]).join(' y '):''),mensaje:$('#feM').value.trim()||(t==='aniversario'?'Te amo':''),para:$('#feP').value};
+    setCfg({...cfg,fechas:[...fechasEsp(),nueva]});return}
   if(e.target.id==='nfOk'){const n=$('#nfN').value.trim(),u=num($('#nfU').value),d=parseInt($('#nfD').value);if(!n||!(u>0)||!(d>=1&&d<=31)){$('#nfE').textContent='Completa nombre, monto y día (1 a 31).';return}
     setCfg({...cfg,fijos:[...(cfg.fijos||[]),{id:'f'+Date.now().toString(36),n,usd:Math.round(u*100)/100,cat:$('#nfC').value,sub:'',dia:d,kw:[n.toLowerCase()]}]});return}
   if(e.target.id==='niOk'){const n=$('#niN').value.trim(),u=num($('#niU').value),d=parseInt($('#niD').value);if(!n||!(u>0)||!(d>=1&&d<=31)){$('#niE').textContent='Completa nombre, monto y día (1 a 31).';return}
